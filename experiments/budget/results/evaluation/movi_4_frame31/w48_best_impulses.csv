@@ -1,0 +1,2 @@
+scene,row,phase,first,last,impact,ids,method,weights_sha256,edges,gt_j_Ns,pred_pair_j_Ns,pair_vector_Ns,pair_magnitude_Ns,body_vector_Ns,body_magnitude_Ns,gt_j_x_Ns,gt_j_y_Ns,gt_j_z_Ns,pred_pair_j_x_Ns,pred_pair_j_y_Ns,pred_pair_j_z_Ns
+movi_4,0,impact,23,71,31,"0,2",w48_best,67fe20f210cbbf34c5826f557a874336c214e5bc21ad8ee42229cfa9cbe3bc74,1,11.634948762316478,5.110917130321059,7.289982484084681,6.524031631995419,7.289982658744443,6.5240318092794185,-11.044253717487486,3.345766106109466,1.4840288705758664,-3.782238245010376,2.8635294437408447,1.9016695022583008

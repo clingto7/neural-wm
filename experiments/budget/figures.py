@@ -31,7 +31,24 @@ def render(root):
     plt.close(fig)
 
 
+def replay(root, name):
+    from experiments.dynamics.evaluate import trace
+    from experiments.dynamics.metrics import MeshMeasurements
+    from experiments.dynamics.model import load_response
+    from experiments.dynamics.scene import DATA, load_scene
+
+    path = DATA / "scenes/test/movi_4.npz"
+    scene = load_scene(path, 128)
+    trace(scene, MeshMeasurements(path), "movi_4", "impact", 23, 71, [0, 2], 128,
+          load_response(root / "w96" / f"{name}.pt"), root / f"movi_4-w96-{name}.mp4", 31)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("checkpoint_root", type=Path)
-    render(parser.parse_args().checkpoint_root)
+    parser.add_argument("--replays", action="store_true")
+    args = parser.parse_args()
+    render(args.checkpoint_root)
+    if args.replays:
+        for name in ("best", "last"):
+            replay(args.checkpoint_root, name)
