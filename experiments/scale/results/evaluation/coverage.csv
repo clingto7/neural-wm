@@ -1,0 +1,17 @@
+scene,row,fresh,events,covered,missed
+movi_4,0,False,15,14,1
+movi_40,1,True,0,0,0
+movi_47,2,True,0,0,0
+movi_54,3,True,2,1,1
+movi_55,4,True,2,2,0
+movi_72,5,False,10,7,3
+movi_78,6,True,4,4,0
+movi_82,7,True,2,1,1
+movi_93,8,True,2,1,1
+movi_124,9,True,1,1,0
+movi_126,10,True,2,2,0
+movi_131,11,True,7,5,2
+movi_140,12,True,8,8,0
+movi_143,13,True,5,5,0
+movi_152,14,True,0,0,0
+movi_172,15,True,6,6,0

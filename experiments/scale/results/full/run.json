@@ -1,0 +1,20 @@
+{
+  "optimizer_updates": 73000,
+  "examples_seen": 583976,
+  "epoch_equivalent": 6.78190179774237,
+  "best_update": 57000,
+  "best_validation_loss": 0.1534724621571978,
+  "elapsed_seconds": 640.322374708,
+  "peak_rss_bytes": 389251072,
+  "trainable_parameters": 37347,
+  "last_patience_reset_update": 57000,
+  "stop_reason": "validation_patience",
+  "sha256": {
+    "best.pt": "f21f68b0fed839d00d6cb58e2806105d3bb5f7dd2b0f9f41ec5642a415f97833",
+    "update001170.pt": "a10b1382bced3d8d4035d476037aeaa2c2c67dfeae2d7a66424cb48b4b188dac",
+    "update004680.pt": "a6ae9a681598e4f6e3f75e8d28889bf85587766de4badce3efab9f426143801c",
+    "update012906.pt": "4c40c2f4d95d64ff62275d13b33558549d1902e501267805f80464b80a7d527e",
+    "update029397.pt": "278d79edc552c5182790e04ca426e8bffe7e9568a4456248499c8a415d987a81",
+    "update051624.pt": "99cb8fa31920e9dd8b6db3639451878c81ff268b34b742aada78bd845eae066e"
+  }
+}

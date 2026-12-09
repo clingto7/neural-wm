@@ -1,0 +1,5147 @@
+{
+  "dataset": "frankzydou/RigidFormer-MOVi",
+  "config": "movi_a",
+  "revision": "e78514b479b11acfa5d23d28f1211d7830646ff9",
+  "counts": {
+    "train": 64,
+    "validation": 12,
+    "test": 16
+  },
+  "split_source": "dataset_split_MoviA_1200.json",
+  "shards": {
+    "train-00000-of-00004.parquet": "849d9271dce2e3424c6622a8b6f30c125cf9b4b5e26c0365a33f8b1b4c4bec5c",
+    "validation-00000-of-00001.parquet": "cc9cdbc59bf521a02c4eea12d7a2008aa831bad01611db7a0c3990af3b424bef",
+    "test-00000-of-00001.parquet": "ed04c1509185ebfdfc227f39e3768dcb1db4a1a4bc1bb65e5d3680db6a7b8770"
+  },
+  "selection": "First contiguous upstream offsets within each published split.",
+  "unavailable": [
+    "solver contact points",
+    "direct pair event labels",
+    "per-edge impulses",
+    "substep histories",
+    "simulator inertia tensors"
+  ],
+  "labels": "Inferred two-body impulse steps. Null primary event means no qualifying step.",
+  "mesh_sha256": {
+    "sphere": "96a605690ddc8eda2cce2f5245537d4a8ebc3c7866f415f159fa7cd634c72307",
+    "cube": "3cf6780cff4fe1a8156dd442cc943067e704f9436355655567acbb143a727f4e",
+    "cylinder": "96ccec6bd37f843acacf690106d66c54b606f7e055f626581e04e0ce1f54965f"
+  },
+  "scenes": [
+    {
+      "split": "train",
+      "row": 0,
+      "scene": "movi_1",
+      "path": "scenes/train/movi_1.npz",
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 47,
+      "events": [
+        {
+          "frame": 47,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 60,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 114,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 132,
+          "pair": [
+            2,
+            4
+          ]
+        }
+      ],
+      "objects": 5,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 228,
+          "end": 252,
+          "bodies": [
+            1
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 344,
+          "end": 368,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "5c613f07845237e01880c6819254d56ab072c68b4628b595c9fe3612342cd84f"
+    },
+    {
+      "split": "train",
+      "row": 1,
+      "scene": "movi_2",
+      "path": "scenes/train/movi_2.npz",
+      "pair": [
+        1,
+        2
+      ],
+      "impact_frame": 83,
+      "events": [
+        {
+          "frame": 64,
+          "pair": [
+            3,
+            5
+          ]
+        },
+        {
+          "frame": 67,
+          "pair": [
+            0,
+            7
+          ]
+        },
+        {
+          "frame": 79,
+          "pair": [
+            3,
+            6
+          ]
+        },
+        {
+          "frame": 83,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 104,
+          "pair": [
+            2,
+            7
+          ]
+        },
+        {
+          "frame": 128,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 138,
+          "pair": [
+            0,
+            2
+          ]
+        }
+      ],
+      "objects": 10,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 219,
+          "end": 243,
+          "bodies": [
+            9
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 360,
+          "end": 384,
+          "bodies": [
+            8
+          ]
+        }
+      ],
+      "sha256": "76b31944974d9a2a6ab33ea49435ad766acd7397da8070fcb27c95aae8283af5"
+    },
+    {
+      "split": "train",
+      "row": 2,
+      "scene": "movi_3",
+      "path": "scenes/train/movi_3.npz",
+      "pair": [
+        1,
+        3
+      ],
+      "impact_frame": 124,
+      "events": [
+        {
+          "frame": 40,
+          "pair": [
+            2,
+            4
+          ]
+        },
+        {
+          "frame": 124,
+          "pair": [
+            1,
+            3
+          ]
+        },
+        {
+          "frame": 180,
+          "pair": [
+            0,
+            4
+          ]
+        },
+        {
+          "frame": 191,
+          "pair": [
+            0,
+            4
+          ]
+        }
+      ],
+      "objects": 5,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 295,
+          "end": 319,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "232e861c94b7f7a4ebc24090ca0469fb83b330854469e7d305d65949d7b8ded6"
+    },
+    {
+      "split": "train",
+      "row": 3,
+      "scene": "movi_5",
+      "path": "scenes/train/movi_5.npz",
+      "pair": [
+        2,
+        3
+      ],
+      "impact_frame": 49,
+      "events": [
+        {
+          "frame": 49,
+          "pair": [
+            2,
+            3
+          ]
+        },
+        {
+          "frame": 53,
+          "pair": [
+            0,
+            4
+          ]
+        },
+        {
+          "frame": 68,
+          "pair": [
+            3,
+            5
+          ]
+        },
+        {
+          "frame": 74,
+          "pair": [
+            3,
+            5
+          ]
+        },
+        {
+          "frame": 109,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 114,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 116,
+          "pair": [
+            3,
+            5
+          ]
+        }
+      ],
+      "objects": 7,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 153,
+          "end": 177,
+          "bodies": [
+            4
+          ]
+        }
+      ],
+      "sha256": "ff04e144e292a02ba7a06f1e8463e51a5265834db8fca093176823528802df6c"
+    },
+    {
+      "split": "train",
+      "row": 4,
+      "scene": "movi_6",
+      "path": "scenes/train/movi_6.npz",
+      "pair": [
+        0,
+        2
+      ],
+      "impact_frame": 51,
+      "events": [
+        {
+          "frame": 38,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 51,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 83,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 111,
+          "pair": [
+            2,
+            3
+          ]
+        },
+        {
+          "frame": 122,
+          "pair": [
+            2,
+            6
+          ]
+        },
+        {
+          "frame": 158,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 169,
+          "pair": [
+            2,
+            5
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 182,
+          "end": 206,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "15ebbfe8d274a0161f391610d7343a41ca372b3656bea28bba2f2b69a072b1fd"
+    },
+    {
+      "split": "train",
+      "row": 5,
+      "scene": "movi_7",
+      "path": "scenes/train/movi_7.npz",
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 177,
+      "events": [
+        {
+          "frame": 177,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 213,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 216,
+          "pair": [
+            1,
+            4
+          ]
+        }
+      ],
+      "objects": 6,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 263,
+          "end": 287,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "ac233dfa707663e6620d57ecdaef4ba596cf3f2e990f4c6a9f065436c770857d"
+    },
+    {
+      "split": "train",
+      "row": 6,
+      "scene": "movi_8",
+      "path": "scenes/train/movi_8.npz",
+      "pair": [
+        1,
+        2
+      ],
+      "impact_frame": 100,
+      "events": [
+        {
+          "frame": 100,
+          "pair": [
+            1,
+            2
+          ]
+        }
+      ],
+      "objects": 3,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 194,
+          "end": 218,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "fb316a4d7915601d8449762cb78601e521acb2255caf58dc8d8d6fd1c63b8ada"
+    },
+    {
+      "split": "train",
+      "row": 7,
+      "scene": "movi_9",
+      "path": "scenes/train/movi_9.npz",
+      "pair": [
+        1,
+        6
+      ],
+      "impact_frame": 53,
+      "events": [
+        {
+          "frame": 53,
+          "pair": [
+            1,
+            6
+          ]
+        },
+        {
+          "frame": 55,
+          "pair": [
+            3,
+            8
+          ]
+        },
+        {
+          "frame": 97,
+          "pair": [
+            1,
+            7
+          ]
+        },
+        {
+          "frame": 123,
+          "pair": [
+            1,
+            7
+          ]
+        },
+        {
+          "frame": 127,
+          "pair": [
+            3,
+            7
+          ]
+        },
+        {
+          "frame": 152,
+          "pair": [
+            1,
+            3
+          ]
+        }
+      ],
+      "objects": 9,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 228,
+          "end": 252,
+          "bodies": [
+            8
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 357,
+          "end": 381,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "df83b51e00b2d71f6c2492b2117f878fc00df3a22a9483e13c1ceb6a791e1125"
+    },
+    {
+      "split": "train",
+      "row": 8,
+      "scene": "movi_10",
+      "path": "scenes/train/movi_10.npz",
+      "pair": [
+        2,
+        3
+      ],
+      "impact_frame": 45,
+      "events": [
+        {
+          "frame": 45,
+          "pair": [
+            2,
+            3
+          ]
+        },
+        {
+          "frame": 57,
+          "pair": [
+            1,
+            4
+          ]
+        },
+        {
+          "frame": 70,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 104,
+          "pair": [
+            1,
+            3
+          ]
+        },
+        {
+          "frame": 116,
+          "pair": [
+            1,
+            4
+          ]
+        },
+        {
+          "frame": 121,
+          "pair": [
+            1,
+            2
+          ]
+        }
+      ],
+      "objects": 9,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 242,
+          "end": 266,
+          "bodies": [
+            0
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 419,
+          "end": 443,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "ce0222297110c41790f6831aa65c2699f8addff7c40afa44c9cb960ff3a47574"
+    },
+    {
+      "split": "train",
+      "row": 9,
+      "scene": "movi_11",
+      "path": "scenes/train/movi_11.npz",
+      "pair": [
+        1,
+        3
+      ],
+      "impact_frame": 114,
+      "events": [
+        {
+          "frame": 114,
+          "pair": [
+            1,
+            3
+          ]
+        }
+      ],
+      "objects": 6,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 259,
+          "end": 283,
+          "bodies": [
+            0
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 453,
+          "end": 477,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "72ad24f8c50cc38114d891aab7aba1bb4ef389899cb8c22ba98541a1dc1afa88"
+    },
+    {
+      "split": "train",
+      "row": 10,
+      "scene": "movi_12",
+      "path": "scenes/train/movi_12.npz",
+      "pair": [
+        0,
+        5
+      ],
+      "impact_frame": 237,
+      "events": [
+        {
+          "frame": 237,
+          "pair": [
+            0,
+            5
+          ]
+        }
+      ],
+      "objects": 6,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 274,
+          "end": 298,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "67681afad2ef9c33346a41257b5902c9487ecdc4627315d4b68622f10efddcc9"
+    },
+    {
+      "split": "train",
+      "row": 11,
+      "scene": "movi_13",
+      "path": "scenes/train/movi_13.npz",
+      "pair": [
+        5,
+        6
+      ],
+      "impact_frame": 33,
+      "events": [
+        {
+          "frame": 33,
+          "pair": [
+            5,
+            6
+          ]
+        },
+        {
+          "frame": 38,
+          "pair": [
+            5,
+            6
+          ]
+        },
+        {
+          "frame": 129,
+          "pair": [
+            1,
+            2
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 297,
+          "end": 321,
+          "bodies": [
+            2
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 401,
+          "end": 425,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "937c7ac0f0b74751c94fe96be702fd194b033d5c92123ab57662880c75502ed6"
+    },
+    {
+      "split": "train",
+      "row": 12,
+      "scene": "movi_14",
+      "path": "scenes/train/movi_14.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 3,
+      "recovered_objects": 0,
+      "windows": [],
+      "sha256": "f3d6db48c9045846572b90b0b2f832773b6051e9addf898419d67e840cc9733b"
+    },
+    {
+      "split": "train",
+      "row": 13,
+      "scene": "movi_17",
+      "path": "scenes/train/movi_17.npz",
+      "pair": [
+        1,
+        5
+      ],
+      "impact_frame": 25,
+      "events": [
+        {
+          "frame": 25,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 37,
+          "pair": [
+            0,
+            5
+          ]
+        },
+        {
+          "frame": 39,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 51,
+          "pair": [
+            0,
+            6
+          ]
+        },
+        {
+          "frame": 92,
+          "pair": [
+            1,
+            6
+          ]
+        },
+        {
+          "frame": 97,
+          "pair": [
+            0,
+            5
+          ]
+        },
+        {
+          "frame": 111,
+          "pair": [
+            1,
+            6
+          ]
+        },
+        {
+          "frame": 118,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 122,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 125,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 130,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 138,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 9,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 192,
+          "end": 216,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "f65492309631c6ed391801a1d7af181a6e7b5447423f536608bf875134f8ec1b"
+    },
+    {
+      "split": "train",
+      "row": 14,
+      "scene": "movi_18",
+      "path": "scenes/train/movi_18.npz",
+      "pair": [
+        3,
+        7
+      ],
+      "impact_frame": 10,
+      "events": [
+        {
+          "frame": 10,
+          "pair": [
+            3,
+            7
+          ]
+        },
+        {
+          "frame": 12,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 59,
+          "pair": [
+            1,
+            4
+          ]
+        },
+        {
+          "frame": 64,
+          "pair": [
+            1,
+            3
+          ]
+        },
+        {
+          "frame": 82,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 142,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 153,
+          "pair": [
+            1,
+            4
+          ]
+        },
+        {
+          "frame": 173,
+          "pair": [
+            1,
+            4
+          ]
+        },
+        {
+          "frame": 180,
+          "pair": [
+            1,
+            4
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 203,
+          "end": 227,
+          "bodies": [
+            2
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 356,
+          "end": 380,
+          "bodies": [
+            4
+          ]
+        }
+      ],
+      "sha256": "b999e76d9afacf3f3dc613a101c198104d3aa10fb956f65355a55337ed187f5f"
+    },
+    {
+      "split": "train",
+      "row": 15,
+      "scene": "movi_19",
+      "path": "scenes/train/movi_19.npz",
+      "pair": [
+        1,
+        4
+      ],
+      "impact_frame": 15,
+      "events": [
+        {
+          "frame": 15,
+          "pair": [
+            1,
+            4
+          ]
+        },
+        {
+          "frame": 33,
+          "pair": [
+            1,
+            4
+          ]
+        },
+        {
+          "frame": 98,
+          "pair": [
+            0,
+            4
+          ]
+        },
+        {
+          "frame": 99,
+          "pair": [
+            0,
+            4
+          ]
+        },
+        {
+          "frame": 135,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 137,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 148,
+          "pair": [
+            0,
+            4
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 249,
+          "end": 273,
+          "bodies": [
+            1
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 437,
+          "end": 461,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "aa973779ffe06d847d624445d0afb2f6e9a7d5d49aa6f05fd5ae80eaea939567"
+    },
+    {
+      "split": "train",
+      "row": 16,
+      "scene": "movi_20",
+      "path": "scenes/train/movi_20.npz",
+      "pair": [
+        3,
+        6
+      ],
+      "impact_frame": 22,
+      "events": [
+        {
+          "frame": 22,
+          "pair": [
+            3,
+            6
+          ]
+        },
+        {
+          "frame": 119,
+          "pair": [
+            3,
+            5
+          ]
+        },
+        {
+          "frame": 123,
+          "pair": [
+            3,
+            5
+          ]
+        },
+        {
+          "frame": 129,
+          "pair": [
+            1,
+            7
+          ]
+        },
+        {
+          "frame": 190,
+          "pair": [
+            0,
+            4
+          ]
+        }
+      ],
+      "objects": 10,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 215,
+          "end": 239,
+          "bodies": [
+            6
+          ]
+        }
+      ],
+      "sha256": "452f20a548cdec97d3f26b48aefc62d51aaa3c1c319892346706572c465ada01"
+    },
+    {
+      "split": "train",
+      "row": 17,
+      "scene": "movi_21",
+      "path": "scenes/train/movi_21.npz",
+      "pair": [
+        4,
+        7
+      ],
+      "impact_frame": 21,
+      "events": [
+        {
+          "frame": 21,
+          "pair": [
+            4,
+            7
+          ]
+        },
+        {
+          "frame": 41,
+          "pair": [
+            0,
+            7
+          ]
+        },
+        {
+          "frame": 61,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 122,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 228,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 234,
+          "pair": [
+            0,
+            2
+          ]
+        }
+      ],
+      "objects": 10,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 257,
+          "end": 281,
+          "bodies": [
+            7
+          ]
+        }
+      ],
+      "sha256": "b09a7255b8529ea290374603d3b153835001c56a848ad6f475e222a4901e24e6"
+    },
+    {
+      "split": "train",
+      "row": 18,
+      "scene": "movi_22",
+      "path": "scenes/train/movi_22.npz",
+      "pair": [
+        2,
+        3
+      ],
+      "impact_frame": 89,
+      "events": [
+        {
+          "frame": 89,
+          "pair": [
+            2,
+            3
+          ]
+        },
+        {
+          "frame": 94,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 125,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 166,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 5,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 305,
+          "end": 329,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "c84705c18cdcf939df65236b3f46d94d20f8954f12e76ba2269ae4e05b83fb67"
+    },
+    {
+      "split": "train",
+      "row": 19,
+      "scene": "movi_23",
+      "path": "scenes/train/movi_23.npz",
+      "pair": [
+        2,
+        7
+      ],
+      "impact_frame": 44,
+      "events": [
+        {
+          "frame": 44,
+          "pair": [
+            2,
+            7
+          ]
+        },
+        {
+          "frame": 59,
+          "pair": [
+            4,
+            5
+          ]
+        },
+        {
+          "frame": 69,
+          "pair": [
+            0,
+            8
+          ]
+        },
+        {
+          "frame": 70,
+          "pair": [
+            3,
+            4
+          ]
+        },
+        {
+          "frame": 79,
+          "pair": [
+            4,
+            5
+          ]
+        },
+        {
+          "frame": 111,
+          "pair": [
+            3,
+            8
+          ]
+        },
+        {
+          "frame": 132,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 141,
+          "pair": [
+            1,
+            3
+          ]
+        },
+        {
+          "frame": 146,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 210,
+          "pair": [
+            3,
+            4
+          ]
+        }
+      ],
+      "objects": 9,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 224,
+          "end": 248,
+          "bodies": [
+            1
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 422,
+          "end": 446,
+          "bodies": [
+            7
+          ]
+        }
+      ],
+      "sha256": "f30d3de7c56bc971406f27a3396334ada4f6b71affd7b7b2c2a066cd8c756ab6"
+    },
+    {
+      "split": "train",
+      "row": 20,
+      "scene": "movi_24",
+      "path": "scenes/train/movi_24.npz",
+      "pair": [
+        3,
+        7
+      ],
+      "impact_frame": 17,
+      "events": [
+        {
+          "frame": 17,
+          "pair": [
+            3,
+            7
+          ]
+        },
+        {
+          "frame": 24,
+          "pair": [
+            1,
+            6
+          ]
+        },
+        {
+          "frame": 42,
+          "pair": [
+            6,
+            7
+          ]
+        },
+        {
+          "frame": 45,
+          "pair": [
+            1,
+            7
+          ]
+        },
+        {
+          "frame": 62,
+          "pair": [
+            0,
+            5
+          ]
+        },
+        {
+          "frame": 66,
+          "pair": [
+            1,
+            3
+          ]
+        },
+        {
+          "frame": 128,
+          "pair": [
+            1,
+            2
+          ]
+        }
+      ],
+      "objects": 9,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 262,
+          "end": 286,
+          "bodies": [
+            2
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 359,
+          "end": 383,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "1359f95025fa955f95d54b0edaa06b473811d9e17ce3ed4f2df92e33afbdd581"
+    },
+    {
+      "split": "train",
+      "row": 21,
+      "scene": "movi_25",
+      "path": "scenes/train/movi_25.npz",
+      "pair": [
+        1,
+        6
+      ],
+      "impact_frame": 1,
+      "events": [
+        {
+          "frame": 1,
+          "pair": [
+            1,
+            6
+          ]
+        },
+        {
+          "frame": 69,
+          "pair": [
+            0,
+            8
+          ]
+        },
+        {
+          "frame": 79,
+          "pair": [
+            4,
+            8
+          ]
+        },
+        {
+          "frame": 85,
+          "pair": [
+            0,
+            8
+          ]
+        },
+        {
+          "frame": 115,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 153,
+          "pair": [
+            8,
+            9
+          ]
+        }
+      ],
+      "objects": 10,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 240,
+          "end": 264,
+          "bodies": [
+            8
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 358,
+          "end": 382,
+          "bodies": [
+            5
+          ]
+        }
+      ],
+      "sha256": "93faaf01d8e24e465186836d2e599a99b115d92d10a46f40b59b63b613e2560a"
+    },
+    {
+      "split": "train",
+      "row": 22,
+      "scene": "movi_28",
+      "path": "scenes/train/movi_28.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 3,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 233,
+          "end": 257,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "6bc48264e56088ce5298a21d7d7c140858dc1f73c035a75c63567ed6f6c063d2"
+    },
+    {
+      "split": "train",
+      "row": 23,
+      "scene": "movi_29",
+      "path": "scenes/train/movi_29.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 5,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 175,
+          "end": 199,
+          "bodies": [
+            4
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 442,
+          "end": 466,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "881f17983695dbfcf8ff4b8d7f584db614897954cd331a0d86ace40a8b324eeb"
+    },
+    {
+      "split": "train",
+      "row": 24,
+      "scene": "movi_30",
+      "path": "scenes/train/movi_30.npz",
+      "pair": [
+        2,
+        5
+      ],
+      "impact_frame": 73,
+      "events": [
+        {
+          "frame": 73,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 100,
+          "pair": [
+            2,
+            3
+          ]
+        },
+        {
+          "frame": 101,
+          "pair": [
+            3,
+            5
+          ]
+        },
+        {
+          "frame": 111,
+          "pair": [
+            2,
+            3
+          ]
+        }
+      ],
+      "objects": 6,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 224,
+          "end": 248,
+          "bodies": [
+            3
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 451,
+          "end": 475,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "15c6f04abee5c91b0f0c46840a07426163a0b9d4cc008f9e0ee6e275773d847e"
+    },
+    {
+      "split": "train",
+      "row": 25,
+      "scene": "movi_31",
+      "path": "scenes/train/movi_31.npz",
+      "pair": [
+        6,
+        8
+      ],
+      "impact_frame": 105,
+      "events": [
+        {
+          "frame": 105,
+          "pair": [
+            6,
+            8
+          ]
+        },
+        {
+          "frame": 115,
+          "pair": [
+            1,
+            7
+          ]
+        },
+        {
+          "frame": 138,
+          "pair": [
+            0,
+            4
+          ]
+        },
+        {
+          "frame": 162,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 182,
+          "pair": [
+            2,
+            4
+          ]
+        }
+      ],
+      "objects": 10,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 193,
+          "end": 217,
+          "bodies": [
+            7
+          ]
+        }
+      ],
+      "sha256": "2422160010787e62d1b1573888b3aefb267754af64a0fb4d6c1f4384f3433afe"
+    },
+    {
+      "split": "train",
+      "row": 26,
+      "scene": "movi_32",
+      "path": "scenes/train/movi_32.npz",
+      "pair": [
+        0,
+        3
+      ],
+      "impact_frame": 38,
+      "events": [
+        {
+          "frame": 38,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 67,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 75,
+          "pair": [
+            0,
+            3
+          ]
+        }
+      ],
+      "objects": 7,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 258,
+          "end": 282,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "3835b8ffa46b2add0078063c702cc87ffc28c81732dd6c623d2ae8a5a9c6beca"
+    },
+    {
+      "split": "train",
+      "row": 27,
+      "scene": "movi_33",
+      "path": "scenes/train/movi_33.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 3,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 191,
+          "end": 215,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "9c148dcdebf28d474c08cd15c8e785342bb183905b2a27b6b46310f81090438a"
+    },
+    {
+      "split": "train",
+      "row": 28,
+      "scene": "movi_34",
+      "path": "scenes/train/movi_34.npz",
+      "pair": [
+        2,
+        6
+      ],
+      "impact_frame": 41,
+      "events": [
+        {
+          "frame": 41,
+          "pair": [
+            2,
+            6
+          ]
+        },
+        {
+          "frame": 44,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 45,
+          "pair": [
+            1,
+            6
+          ]
+        },
+        {
+          "frame": 49,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 91,
+          "pair": [
+            1,
+            6
+          ]
+        },
+        {
+          "frame": 104,
+          "pair": [
+            2,
+            4
+          ]
+        },
+        {
+          "frame": 120,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 185,
+          "pair": [
+            3,
+            7
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 161,
+          "end": 185,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "6a51fecd498d127957a40eeced8a6148a10fa9c2668d82716b6a9505fa70ec52"
+    },
+    {
+      "split": "train",
+      "row": 29,
+      "scene": "movi_35",
+      "path": "scenes/train/movi_35.npz",
+      "pair": [
+        2,
+        4
+      ],
+      "impact_frame": 48,
+      "events": [
+        {
+          "frame": 48,
+          "pair": [
+            2,
+            4
+          ]
+        },
+        {
+          "frame": 53,
+          "pair": [
+            2,
+            4
+          ]
+        }
+      ],
+      "objects": 6,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 187,
+          "end": 211,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "28ae951bdc243df371a3edcca7d137d6d60f030e330358e6b3492f82d17a7108"
+    },
+    {
+      "split": "train",
+      "row": 30,
+      "scene": "movi_36",
+      "path": "scenes/train/movi_36.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 4,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 369,
+          "end": 393,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "ff946d5035fb67a7f524d9fa43c264106459757125c000e39c6176cbb07b55c2"
+    },
+    {
+      "split": "train",
+      "row": 31,
+      "scene": "movi_38",
+      "path": "scenes/train/movi_38.npz",
+      "pair": [
+        1,
+        2
+      ],
+      "impact_frame": 23,
+      "events": [
+        {
+          "frame": 23,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 60,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 73,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 212,
+          "pair": [
+            1,
+            2
+          ]
+        }
+      ],
+      "objects": 6,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 363,
+          "end": 387,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "d3ba4f853042647d3c129afddfea1a748481f2cb8f5d3727e80d353d0bce91a3"
+    },
+    {
+      "split": "train",
+      "row": 32,
+      "scene": "movi_41",
+      "path": "scenes/train/movi_41.npz",
+      "pair": [
+        2,
+        3
+      ],
+      "impact_frame": 3,
+      "events": [
+        {
+          "frame": 3,
+          "pair": [
+            2,
+            3
+          ]
+        },
+        {
+          "frame": 10,
+          "pair": [
+            4,
+            8
+          ]
+        },
+        {
+          "frame": 53,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 96,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 97,
+          "pair": [
+            4,
+            6
+          ]
+        },
+        {
+          "frame": 101,
+          "pair": [
+            0,
+            4
+          ]
+        }
+      ],
+      "objects": 9,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 177,
+          "end": 201,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "8f623bbee016979e71f2a564dbe6208ca41d8821327d8aa98ce1914b7b91fb64"
+    },
+    {
+      "split": "train",
+      "row": 33,
+      "scene": "movi_42",
+      "path": "scenes/train/movi_42.npz",
+      "pair": [
+        0,
+        2
+      ],
+      "impact_frame": 165,
+      "events": [
+        {
+          "frame": 165,
+          "pair": [
+            0,
+            2
+          ]
+        }
+      ],
+      "objects": 7,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 264,
+          "end": 288,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "83db2868830d23161738b67ad4bd836642de04541370152d85a91581f730d30f"
+    },
+    {
+      "split": "train",
+      "row": 34,
+      "scene": "movi_43",
+      "path": "scenes/train/movi_43.npz",
+      "pair": [
+        0,
+        2
+      ],
+      "impact_frame": 46,
+      "events": [
+        {
+          "frame": 46,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 152,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 7,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 168,
+          "end": 192,
+          "bodies": [
+            3
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 308,
+          "end": 332,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "77a0d4873e3392df5aedaa1765b3ab188b491b5976c71abf942818d7372cae13"
+    },
+    {
+      "split": "train",
+      "row": 35,
+      "scene": "movi_44",
+      "path": "scenes/train/movi_44.npz",
+      "pair": [
+        0,
+        2
+      ],
+      "impact_frame": 3,
+      "events": [
+        {
+          "frame": 3,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 10,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 24,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 120,
+          "pair": [
+            1,
+            2
+          ]
+        }
+      ],
+      "objects": 7,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 143,
+          "end": 167,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "194eae9c3ace907b9d790aa9345ba018045550ea4caea5ae457aeb0d624e42db"
+    },
+    {
+      "split": "train",
+      "row": 36,
+      "scene": "movi_48",
+      "path": "scenes/train/movi_48.npz",
+      "pair": [
+        1,
+        3
+      ],
+      "impact_frame": 44,
+      "events": [
+        {
+          "frame": 44,
+          "pair": [
+            1,
+            3
+          ]
+        }
+      ],
+      "objects": 5,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 234,
+          "end": 258,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "d41e6291b273bbc8a41c2c59c676f22b43606eeff5556b7d537fb157c003d78b"
+    },
+    {
+      "split": "train",
+      "row": 37,
+      "scene": "movi_49",
+      "path": "scenes/train/movi_49.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 3,
+      "recovered_objects": 0,
+      "windows": [],
+      "sha256": "43af250f599ba94107d734073307946ccfea0c0311ad293b6afe408fa2ba358c"
+    },
+    {
+      "split": "train",
+      "row": 38,
+      "scene": "movi_51",
+      "path": "scenes/train/movi_51.npz",
+      "pair": [
+        0,
+        3
+      ],
+      "impact_frame": 83,
+      "events": [
+        {
+          "frame": 83,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 84,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 86,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 87,
+          "pair": [
+            0,
+            3
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 213,
+          "end": 237,
+          "bodies": [
+            1
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 283,
+          "end": 307,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "ecf38ee5d65cf99f6aab28c42c9419dedec7fcf32fdc06edca9b3f067d3f63b8"
+    },
+    {
+      "split": "train",
+      "row": 39,
+      "scene": "movi_53",
+      "path": "scenes/train/movi_53.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 5,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 203,
+          "end": 227,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "a5ac50a0a73bea0c3bdd309ea7f2540530cb9bc1d38731bf91a424dcd09d5f3f"
+    },
+    {
+      "split": "train",
+      "row": 40,
+      "scene": "movi_56",
+      "path": "scenes/train/movi_56.npz",
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 88,
+      "events": [
+        {
+          "frame": 88,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 165,
+          "pair": [
+            1,
+            4
+          ]
+        }
+      ],
+      "objects": 5,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 244,
+          "end": 268,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "9d0e292746c00527f0b98605a5bf45e8883471bab112ffd9e419b3396ae24981"
+    },
+    {
+      "split": "train",
+      "row": 41,
+      "scene": "movi_57",
+      "path": "scenes/train/movi_57.npz",
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 50,
+      "events": [
+        {
+          "frame": 50,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 114,
+          "pair": [
+            3,
+            4
+          ]
+        },
+        {
+          "frame": 137,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 188,
+          "pair": [
+            5,
+            8
+          ]
+        },
+        {
+          "frame": 194,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 203,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 10,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 234,
+          "end": 258,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "28cd0e9f886402c84a5e11329b1e6356ba2100d6e9b614aad1eb1961b74bd3b7"
+    },
+    {
+      "split": "train",
+      "row": 42,
+      "scene": "movi_58",
+      "path": "scenes/train/movi_58.npz",
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 15,
+      "events": [
+        {
+          "frame": 15,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 44,
+          "pair": [
+            1,
+            3
+          ]
+        },
+        {
+          "frame": 158,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 298,
+          "end": 322,
+          "bodies": [
+            1
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 345,
+          "end": 369,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "a73e0cec92300ed7c07dd39792e61c88ab374ba2e5c101fdc1bc8273e7e331fe"
+    },
+    {
+      "split": "train",
+      "row": 43,
+      "scene": "movi_59",
+      "path": "scenes/train/movi_59.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 4,
+      "recovered_objects": 0,
+      "windows": [],
+      "sha256": "de62099777edb98f26b75dcb3b4882a3b6d3dc938be846ad8246fd869d57bae9"
+    },
+    {
+      "split": "train",
+      "row": 44,
+      "scene": "movi_60",
+      "path": "scenes/train/movi_60.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 7,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 250,
+          "end": 274,
+          "bodies": [
+            2
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 446,
+          "end": 470,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "38a9bd68172dd0223b0ac3681c83e7c47040c38789e469e9595f2f857162c927"
+    },
+    {
+      "split": "train",
+      "row": 45,
+      "scene": "movi_61",
+      "path": "scenes/train/movi_61.npz",
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 15,
+      "events": [
+        {
+          "frame": 15,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 3,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "rest",
+          "start": 416,
+          "end": 440,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "2e1eecada79e007fee85c5fb645fa501aa591c43a7f997fc2dda5ff60e92448e"
+    },
+    {
+      "split": "train",
+      "row": 46,
+      "scene": "movi_62",
+      "path": "scenes/train/movi_62.npz",
+      "pair": [
+        0,
+        2
+      ],
+      "impact_frame": 5,
+      "events": [
+        {
+          "frame": 5,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 93,
+          "pair": [
+            0,
+            2
+          ]
+        }
+      ],
+      "objects": 4,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 140,
+          "end": 164,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "192974519ce2efb9fadd73fbc4b03b245c704e1b31579fe7d48f646c7d3ea9c9"
+    },
+    {
+      "split": "train",
+      "row": 47,
+      "scene": "movi_63",
+      "path": "scenes/train/movi_63.npz",
+      "pair": [
+        1,
+        8
+      ],
+      "impact_frame": 2,
+      "events": [
+        {
+          "frame": 2,
+          "pair": [
+            1,
+            8
+          ]
+        },
+        {
+          "frame": 11,
+          "pair": [
+            0,
+            7
+          ]
+        },
+        {
+          "frame": 15,
+          "pair": [
+            0,
+            7
+          ]
+        }
+      ],
+      "objects": 10,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 226,
+          "end": 250,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "de4710365ea9fe4bba9094821d0b009e8d0e0961485d98be80e7d99bdb98d369"
+    },
+    {
+      "split": "train",
+      "row": 48,
+      "scene": "movi_64",
+      "path": "scenes/train/movi_64.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 3,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 197,
+          "end": 221,
+          "bodies": [
+            1
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 405,
+          "end": 429,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "fd091ec54a240280b854969516939070a1f215f69820dcce4f8c91224b9202c0"
+    },
+    {
+      "split": "train",
+      "row": 49,
+      "scene": "movi_65",
+      "path": "scenes/train/movi_65.npz",
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 56,
+      "events": [
+        {
+          "frame": 56,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 3,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 318,
+          "end": 342,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "a8145cc9858b5e66a9f18d2f6841ecc4ab8ef3e29227dd9a2a448a7f17ec771c"
+    },
+    {
+      "split": "train",
+      "row": 50,
+      "scene": "movi_66",
+      "path": "scenes/train/movi_66.npz",
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 68,
+      "events": [
+        {
+          "frame": 68,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 87,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 111,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 129,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 132,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 6,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 256,
+          "end": 280,
+          "bodies": [
+            5
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 354,
+          "end": 378,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "51cec8f55843818bdad110ca11dc0b9a53e210f4d71497b52c4a6ead61a066fe"
+    },
+    {
+      "split": "train",
+      "row": 51,
+      "scene": "movi_68",
+      "path": "scenes/train/movi_68.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 6,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 207,
+          "end": 231,
+          "bodies": [
+            3
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 397,
+          "end": 421,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "14a4832cb40d1c038e9a8adde0e9689f0df029c5ab542c1df876eda645c44d50"
+    },
+    {
+      "split": "train",
+      "row": 52,
+      "scene": "movi_69",
+      "path": "scenes/train/movi_69.npz",
+      "pair": [
+        1,
+        8
+      ],
+      "impact_frame": 10,
+      "events": [
+        {
+          "frame": 10,
+          "pair": [
+            1,
+            8
+          ]
+        },
+        {
+          "frame": 69,
+          "pair": [
+            1,
+            4
+          ]
+        },
+        {
+          "frame": 87,
+          "pair": [
+            1,
+            4
+          ]
+        },
+        {
+          "frame": 91,
+          "pair": [
+            2,
+            9
+          ]
+        },
+        {
+          "frame": 123,
+          "pair": [
+            0,
+            5
+          ]
+        },
+        {
+          "frame": 124,
+          "pair": [
+            0,
+            5
+          ]
+        }
+      ],
+      "objects": 10,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 217,
+          "end": 241,
+          "bodies": [
+            7
+          ]
+        }
+      ],
+      "sha256": "f5292de92c2a1ffde41d6b06eff372e537ef1f69c3ae1c7eb3bb807802b339e2"
+    },
+    {
+      "split": "train",
+      "row": 53,
+      "scene": "movi_70",
+      "path": "scenes/train/movi_70.npz",
+      "pair": [
+        0,
+        5
+      ],
+      "impact_frame": 37,
+      "events": [
+        {
+          "frame": 37,
+          "pair": [
+            0,
+            5
+          ]
+        },
+        {
+          "frame": 158,
+          "pair": [
+            0,
+            6
+          ]
+        },
+        {
+          "frame": 166,
+          "pair": [
+            3,
+            6
+          ]
+        },
+        {
+          "frame": 177,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 180,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 208,
+          "pair": [
+            0,
+            3
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 345,
+          "end": 369,
+          "bodies": [
+            3
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 436,
+          "end": 460,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "d2d9ee047ad461058cade3797d3c2a70f907e3138ae3d5f345cae2b1b29bf39e"
+    },
+    {
+      "split": "train",
+      "row": 54,
+      "scene": "movi_71",
+      "path": "scenes/train/movi_71.npz",
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 46,
+      "events": [
+        {
+          "frame": 46,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 3,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 271,
+          "end": 295,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "7e6c0e27560fbe341c03afe5043abb25cc742025601a8216a4b60a5029ab8866"
+    },
+    {
+      "split": "train",
+      "row": 55,
+      "scene": "movi_73",
+      "path": "scenes/train/movi_73.npz",
+      "pair": [
+        1,
+        5
+      ],
+      "impact_frame": 3,
+      "events": [
+        {
+          "frame": 3,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 15,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 15,
+          "pair": [
+            7,
+            8
+          ]
+        },
+        {
+          "frame": 17,
+          "pair": [
+            5,
+            6
+          ]
+        },
+        {
+          "frame": 51,
+          "pair": [
+            5,
+            6
+          ]
+        },
+        {
+          "frame": 66,
+          "pair": [
+            2,
+            6
+          ]
+        },
+        {
+          "frame": 67,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 79,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 80,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 84,
+          "pair": [
+            1,
+            6
+          ]
+        },
+        {
+          "frame": 91,
+          "pair": [
+            2,
+            6
+          ]
+        },
+        {
+          "frame": 96,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 103,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 117,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 143,
+          "pair": [
+            7,
+            8
+          ]
+        },
+        {
+          "frame": 147,
+          "pair": [
+            2,
+            4
+          ]
+        }
+      ],
+      "objects": 10,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 134,
+          "end": 158,
+          "bodies": [
+            5
+          ]
+        }
+      ],
+      "sha256": "4a38d0287183aea5907e463f0f1c2e2ea582c415e3c43728e33f9c13b48a24f3"
+    },
+    {
+      "split": "train",
+      "row": 56,
+      "scene": "movi_75",
+      "path": "scenes/train/movi_75.npz",
+      "pair": [
+        4,
+        6
+      ],
+      "impact_frame": 12,
+      "events": [
+        {
+          "frame": 12,
+          "pair": [
+            4,
+            6
+          ]
+        },
+        {
+          "frame": 56,
+          "pair": [
+            1,
+            6
+          ]
+        },
+        {
+          "frame": 81,
+          "pair": [
+            3,
+            4
+          ]
+        },
+        {
+          "frame": 127,
+          "pair": [
+            3,
+            4
+          ]
+        },
+        {
+          "frame": 128,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 137,
+          "pair": [
+            1,
+            5
+          ]
+        }
+      ],
+      "objects": 7,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 221,
+          "end": 245,
+          "bodies": [
+            3
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 347,
+          "end": 371,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "52719ae3b75e3957765acbc4f1c117f2af1dfca794da5e9b4ae6577dc9a8b96b"
+    },
+    {
+      "split": "train",
+      "row": 57,
+      "scene": "movi_76",
+      "path": "scenes/train/movi_76.npz",
+      "pair": [
+        2,
+        5
+      ],
+      "impact_frame": 9,
+      "events": [
+        {
+          "frame": 9,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 16,
+          "pair": [
+            0,
+            6
+          ]
+        },
+        {
+          "frame": 58,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 98,
+          "pair": [
+            4,
+            7
+          ]
+        },
+        {
+          "frame": 124,
+          "pair": [
+            1,
+            3
+          ]
+        },
+        {
+          "frame": 144,
+          "pair": [
+            1,
+            3
+          ]
+        },
+        {
+          "frame": 154,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 164,
+          "pair": [
+            2,
+            3
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 239,
+          "end": 263,
+          "bodies": [
+            1
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 402,
+          "end": 426,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "2d5b2ed0207e7d9dc92639bf76718cb5dfb5bcf3a422b5c17bf465c2bb5358eb"
+    },
+    {
+      "split": "train",
+      "row": 58,
+      "scene": "movi_77",
+      "path": "scenes/train/movi_77.npz",
+      "pair": [
+        1,
+        5
+      ],
+      "impact_frame": 83,
+      "events": [
+        {
+          "frame": 83,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 90,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 177,
+          "pair": [
+            1,
+            3
+          ]
+        },
+        {
+          "frame": 215,
+          "pair": [
+            1,
+            3
+          ]
+        }
+      ],
+      "objects": 9,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 195,
+          "end": 219,
+          "bodies": [
+            5
+          ]
+        }
+      ],
+      "sha256": "2719c68d60c7a14eb06a7edb1cd3c8967aded5279332ec08be5248cf6d4aa5a6"
+    },
+    {
+      "split": "train",
+      "row": 59,
+      "scene": "movi_79",
+      "path": "scenes/train/movi_79.npz",
+      "pair": [
+        0,
+        5
+      ],
+      "impact_frame": 11,
+      "events": [
+        {
+          "frame": 11,
+          "pair": [
+            0,
+            5
+          ]
+        },
+        {
+          "frame": 22,
+          "pair": [
+            0,
+            5
+          ]
+        },
+        {
+          "frame": 25,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 60,
+          "pair": [
+            3,
+            6
+          ]
+        },
+        {
+          "frame": 73,
+          "pair": [
+            2,
+            9
+          ]
+        },
+        {
+          "frame": 78,
+          "pair": [
+            3,
+            4
+          ]
+        },
+        {
+          "frame": 92,
+          "pair": [
+            3,
+            6
+          ]
+        },
+        {
+          "frame": 104,
+          "pair": [
+            4,
+            7
+          ]
+        },
+        {
+          "frame": 111,
+          "pair": [
+            3,
+            6
+          ]
+        },
+        {
+          "frame": 120,
+          "pair": [
+            3,
+            6
+          ]
+        },
+        {
+          "frame": 139,
+          "pair": [
+            1,
+            2
+          ]
+        }
+      ],
+      "objects": 10,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 212,
+          "end": 236,
+          "bodies": [
+            6
+          ]
+        }
+      ],
+      "sha256": "045fe6e278e4b9ba5d76db5118a40403004dc1bb76eb74ea4168d924b7f6629e"
+    },
+    {
+      "split": "train",
+      "row": 60,
+      "scene": "movi_81",
+      "path": "scenes/train/movi_81.npz",
+      "pair": [
+        0,
+        3
+      ],
+      "impact_frame": 11,
+      "events": [
+        {
+          "frame": 11,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 19,
+          "pair": [
+            0,
+            3
+          ]
+        }
+      ],
+      "objects": 4,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 290,
+          "end": 314,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "e1b8b158384e0e605327b7e857d3801f155d4b41933beba44a40f972aac4a6f5"
+    },
+    {
+      "split": "train",
+      "row": 61,
+      "scene": "movi_83",
+      "path": "scenes/train/movi_83.npz",
+      "pair": [
+        2,
+        4
+      ],
+      "impact_frame": 91,
+      "events": [
+        {
+          "frame": 91,
+          "pair": [
+            2,
+            4
+          ]
+        },
+        {
+          "frame": 123,
+          "pair": [
+            0,
+            5
+          ]
+        },
+        {
+          "frame": 127,
+          "pair": [
+            0,
+            6
+          ]
+        },
+        {
+          "frame": 141,
+          "pair": [
+            2,
+            4
+          ]
+        },
+        {
+          "frame": 143,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 159,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 171,
+          "pair": [
+            0,
+            5
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 177,
+          "end": 201,
+          "bodies": [
+            7
+          ]
+        }
+      ],
+      "sha256": "312bf51ca97608cb84b26547794dcb4deb66d40a462097fac8ed9af96282c10b"
+    },
+    {
+      "split": "train",
+      "row": 62,
+      "scene": "movi_84",
+      "path": "scenes/train/movi_84.npz",
+      "pair": [
+        1,
+        4
+      ],
+      "impact_frame": 75,
+      "events": [
+        {
+          "frame": 75,
+          "pair": [
+            1,
+            4
+          ]
+        },
+        {
+          "frame": 92,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 7,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 226,
+          "end": 250,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "089a52aa0ee484e658b0aadce401e88b2f6845920e8ba3777418d1a7401b167d"
+    },
+    {
+      "split": "train",
+      "row": 63,
+      "scene": "movi_85",
+      "path": "scenes/train/movi_85.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 4,
+      "recovered_objects": 0,
+      "windows": [],
+      "sha256": "2f2a7dda011d52ee7e72d588cc50bf966a78d936ed15aac0fbb410d5ea367fc7"
+    },
+    {
+      "split": "validation",
+      "row": 0,
+      "scene": "movi_15",
+      "path": "scenes/validation/movi_15.npz",
+      "pair": [
+        3,
+        5
+      ],
+      "impact_frame": 36,
+      "events": [
+        {
+          "frame": 36,
+          "pair": [
+            3,
+            5
+          ]
+        },
+        {
+          "frame": 77,
+          "pair": [
+            0,
+            4
+          ]
+        },
+        {
+          "frame": 81,
+          "pair": [
+            1,
+            3
+          ]
+        },
+        {
+          "frame": 112,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 141,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 209,
+          "end": 233,
+          "bodies": [
+            5
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 338,
+          "end": 362,
+          "bodies": [
+            7
+          ]
+        }
+      ],
+      "sha256": "3b92cad7ccbab5651b8b5c0d49903aad1856c56fd0fd8b3d8f0b85ce0dd5e17e"
+    },
+    {
+      "split": "validation",
+      "row": 1,
+      "scene": "movi_16",
+      "path": "scenes/validation/movi_16.npz",
+      "pair": [
+        3,
+        4
+      ],
+      "impact_frame": 59,
+      "events": [
+        {
+          "frame": 59,
+          "pair": [
+            3,
+            4
+          ]
+        },
+        {
+          "frame": 85,
+          "pair": [
+            2,
+            4
+          ]
+        },
+        {
+          "frame": 168,
+          "pair": [
+            2,
+            4
+          ]
+        },
+        {
+          "frame": 178,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 195,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 228,
+          "pair": [
+            2,
+            4
+          ]
+        }
+      ],
+      "objects": 7,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 205,
+          "end": 229,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "b741748d1734981ed9b3f788734ac7b40f719847eed1630e56ec8d5714b3d3bc"
+    },
+    {
+      "split": "validation",
+      "row": 2,
+      "scene": "movi_26",
+      "path": "scenes/validation/movi_26.npz",
+      "pair": [
+        1,
+        2
+      ],
+      "impact_frame": 105,
+      "events": [
+        {
+          "frame": 105,
+          "pair": [
+            1,
+            2
+          ]
+        }
+      ],
+      "objects": 3,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 229,
+          "end": 253,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "f2be7bdac8564eb1d1b9f57f2eca1277ebbcc46b7fe0f3dac3d5069bc5c274ca"
+    },
+    {
+      "split": "validation",
+      "row": 3,
+      "scene": "movi_27",
+      "path": "scenes/validation/movi_27.npz",
+      "pair": [
+        0,
+        3
+      ],
+      "impact_frame": 100,
+      "events": [
+        {
+          "frame": 49,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 66,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 69,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 70,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 71,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 100,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 105,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 136,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 142,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 150,
+          "pair": [
+            0,
+            2
+          ]
+        }
+      ],
+      "objects": 6,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 270,
+          "end": 294,
+          "bodies": [
+            5
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 429,
+          "end": 453,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "3da8a5ab48325f07f32a6351a10f4a51406b26bb1952e69256039f24d3dd9779"
+    },
+    {
+      "split": "validation",
+      "row": 4,
+      "scene": "movi_37",
+      "path": "scenes/validation/movi_37.npz",
+      "pair": [
+        0,
+        5
+      ],
+      "impact_frame": 75,
+      "events": [
+        {
+          "frame": 75,
+          "pair": [
+            0,
+            5
+          ]
+        },
+        {
+          "frame": 78,
+          "pair": [
+            1,
+            5
+          ]
+        },
+        {
+          "frame": 80,
+          "pair": [
+            0,
+            5
+          ]
+        },
+        {
+          "frame": 105,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 114,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 129,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 6,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 257,
+          "end": 281,
+          "bodies": [
+            5
+          ]
+        }
+      ],
+      "sha256": "da1e1b08b1461f8bc4eb5537644b9f63757a0543ecf68a3648ad1b3212498779"
+    },
+    {
+      "split": "validation",
+      "row": 5,
+      "scene": "movi_39",
+      "path": "scenes/validation/movi_39.npz",
+      "pair": [
+        0,
+        3
+      ],
+      "impact_frame": 49,
+      "events": [
+        {
+          "frame": 49,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 152,
+          "pair": [
+            0,
+            3
+          ]
+        }
+      ],
+      "objects": 4,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 309,
+          "end": 333,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "e0b0dc1b85cf1cb9011fec8302e002cb6281698c5bb0e87d44134fb0ad40461e"
+    },
+    {
+      "split": "validation",
+      "row": 6,
+      "scene": "movi_45",
+      "path": "scenes/validation/movi_45.npz",
+      "pair": [
+        1,
+        2
+      ],
+      "impact_frame": 105,
+      "events": [
+        {
+          "frame": 105,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 114,
+          "pair": [
+            1,
+            2
+          ]
+        }
+      ],
+      "objects": 7,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 264,
+          "end": 288,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "d5526ea362ac4398f2706e7791516fb67e405d4fca8d194e2bd37ddbf765da5c"
+    },
+    {
+      "split": "validation",
+      "row": 7,
+      "scene": "movi_46",
+      "path": "scenes/validation/movi_46.npz",
+      "pair": [
+        0,
+        3
+      ],
+      "impact_frame": 23,
+      "events": [
+        {
+          "frame": 23,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 86,
+          "pair": [
+            1,
+            7
+          ]
+        },
+        {
+          "frame": 134,
+          "pair": [
+            2,
+            4
+          ]
+        }
+      ],
+      "objects": 9,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 237,
+          "end": 261,
+          "bodies": [
+            6
+          ]
+        }
+      ],
+      "sha256": "1d3543f3a8cbb68af0af5aa9d57ee7c52acbb04f043ae43b29efaa5508510c12"
+    },
+    {
+      "split": "validation",
+      "row": 8,
+      "scene": "movi_50",
+      "path": "scenes/validation/movi_50.npz",
+      "pair": [
+        2,
+        5
+      ],
+      "impact_frame": 24,
+      "events": [
+        {
+          "frame": 24,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 85,
+          "pair": [
+            1,
+            7
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 177,
+          "end": 201,
+          "bodies": [
+            5
+          ]
+        }
+      ],
+      "sha256": "9bfe8dd741b9cbaee9fd181f5ee4cbc5c383eea7a989da64026cbb9a0ece4526"
+    },
+    {
+      "split": "validation",
+      "row": 9,
+      "scene": "movi_52",
+      "path": "scenes/validation/movi_52.npz",
+      "pair": [
+        0,
+        2
+      ],
+      "impact_frame": 37,
+      "events": [
+        {
+          "frame": 37,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 39,
+          "pair": [
+            4,
+            7
+          ]
+        },
+        {
+          "frame": 45,
+          "pair": [
+            2,
+            8
+          ]
+        },
+        {
+          "frame": 55,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 56,
+          "pair": [
+            2,
+            7
+          ]
+        },
+        {
+          "frame": 65,
+          "pair": [
+            7,
+            8
+          ]
+        },
+        {
+          "frame": 69,
+          "pair": [
+            4,
+            7
+          ]
+        },
+        {
+          "frame": 71,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 79,
+          "pair": [
+            2,
+            3
+          ]
+        },
+        {
+          "frame": 111,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 115,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 136,
+          "pair": [
+            0,
+            3
+          ]
+        }
+      ],
+      "objects": 9,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 215,
+          "end": 239,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "0c3e4c4fa097f92c541190abbc89cccfd29d779c7cca9a8f600baca4a777dafd"
+    },
+    {
+      "split": "validation",
+      "row": 10,
+      "scene": "movi_67",
+      "path": "scenes/validation/movi_67.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 3,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 216,
+          "end": 240,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "6d1115d5aae0b5a5339c1a57eb4034bc1e12405849de0d1900f8c0aa9d05822f"
+    },
+    {
+      "split": "validation",
+      "row": 11,
+      "scene": "movi_74",
+      "path": "scenes/validation/movi_74.npz",
+      "pair": [
+        0,
+        2
+      ],
+      "impact_frame": 7,
+      "events": [
+        {
+          "frame": 7,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 170,
+          "pair": [
+            0,
+            2
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 213,
+          "end": 237,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "66705500b3ff61e497063b8b1b1002b981f470ad5e4269caae4e7f755a61b74c"
+    },
+    {
+      "split": "test",
+      "row": 0,
+      "scene": "movi_4",
+      "path": "scenes/test/movi_4.npz",
+      "pair": [
+        0,
+        2
+      ],
+      "impact_frame": 31,
+      "events": [
+        {
+          "frame": 31,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 52,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 69,
+          "pair": [
+            2,
+            3
+          ]
+        },
+        {
+          "frame": 79,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 93,
+          "pair": [
+            2,
+            6
+          ]
+        },
+        {
+          "frame": 94,
+          "pair": [
+            2,
+            6
+          ]
+        },
+        {
+          "frame": 97,
+          "pair": [
+            1,
+            3
+          ]
+        },
+        {
+          "frame": 97,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 98,
+          "pair": [
+            1,
+            7
+          ]
+        },
+        {
+          "frame": 112,
+          "pair": [
+            2,
+            6
+          ]
+        },
+        {
+          "frame": 115,
+          "pair": [
+            1,
+            7
+          ]
+        },
+        {
+          "frame": 125,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 133,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 231,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 255,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 177,
+          "end": 201,
+          "bodies": [
+            4
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 411,
+          "end": 435,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "d9f8bb9b520f200f5a1bea6b7703df4619b6d46c3e46aed6bd9165a1bc2e0a23"
+    },
+    {
+      "split": "test",
+      "row": 1,
+      "scene": "movi_40",
+      "path": "scenes/test/movi_40.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 3,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 426,
+          "end": 450,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "f24d9c4adc6271da3630a55b40e4a28c0cadc54ac65047986c8a2c20a3db4289"
+    },
+    {
+      "split": "test",
+      "row": 2,
+      "scene": "movi_47",
+      "path": "scenes/test/movi_47.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 4,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 226,
+          "end": 250,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "ac388993198476a2a08ec15e21c7959e96c64233a4f7ddd2cee97bc0318aa5df"
+    },
+    {
+      "split": "test",
+      "row": 3,
+      "scene": "movi_54",
+      "path": "scenes/test/movi_54.npz",
+      "pair": [
+        0,
+        3
+      ],
+      "impact_frame": 46,
+      "events": [
+        {
+          "frame": 46,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 152,
+          "pair": [
+            0,
+            4
+          ]
+        }
+      ],
+      "objects": 5,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 189,
+          "end": 213,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "525e8c60a34aac64740d49b9243041be0db45164af5e0f8378abacf7a81a14ca"
+    },
+    {
+      "split": "test",
+      "row": 4,
+      "scene": "movi_55",
+      "path": "scenes/test/movi_55.npz",
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 111,
+      "events": [
+        {
+          "frame": 111,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 137,
+          "pair": [
+            0,
+            1
+          ]
+        }
+      ],
+      "objects": 5,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 186,
+          "end": 210,
+          "bodies": [
+            4
+          ]
+        }
+      ],
+      "sha256": "9dbc9208cc154c04874d1360401584357069e60fc93b91d3ca2021db297618a4"
+    },
+    {
+      "split": "test",
+      "row": 5,
+      "scene": "movi_72",
+      "path": "scenes/test/movi_72.npz",
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 54,
+      "events": [
+        {
+          "frame": 8,
+          "pair": [
+            3,
+            5
+          ]
+        },
+        {
+          "frame": 33,
+          "pair": [
+            3,
+            6
+          ]
+        },
+        {
+          "frame": 37,
+          "pair": [
+            2,
+            3
+          ]
+        },
+        {
+          "frame": 54,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 59,
+          "pair": [
+            3,
+            5
+          ]
+        },
+        {
+          "frame": 80,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 99,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 111,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 113,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 169,
+          "pair": [
+            2,
+            6
+          ]
+        }
+      ],
+      "objects": 7,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 172,
+          "end": 196,
+          "bodies": [
+            5
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 415,
+          "end": 439,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "7b0fe567f9e7bd7d7e0d70bbe6b502b39981917a7c8766dd549ee335dd2662d0"
+    },
+    {
+      "split": "test",
+      "row": 6,
+      "scene": "movi_78",
+      "path": "scenes/test/movi_78.npz",
+      "pair": [
+        4,
+        6
+      ],
+      "impact_frame": 14,
+      "events": [
+        {
+          "frame": 14,
+          "pair": [
+            4,
+            6
+          ]
+        },
+        {
+          "frame": 92,
+          "pair": [
+            0,
+            4
+          ]
+        },
+        {
+          "frame": 179,
+          "pair": [
+            1,
+            6
+          ]
+        },
+        {
+          "frame": 191,
+          "pair": [
+            1,
+            6
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 176,
+          "end": 200,
+          "bodies": [
+            5
+          ]
+        }
+      ],
+      "sha256": "fe9bf66156f00c021ce6ea6a9a675ed762993d60ee4a20a4ecc58ed6dc2c45fc"
+    },
+    {
+      "split": "test",
+      "row": 7,
+      "scene": "movi_82",
+      "path": "scenes/test/movi_82.npz",
+      "pair": [
+        3,
+        4
+      ],
+      "impact_frame": 115,
+      "events": [
+        {
+          "frame": 115,
+          "pair": [
+            3,
+            4
+          ]
+        },
+        {
+          "frame": 141,
+          "pair": [
+            1,
+            2
+          ]
+        }
+      ],
+      "objects": 6,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 248,
+          "end": 272,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "bc16b15fefe1ff266471e3e518992d6b173f7ea70f2dfb2a81a5f0850023d417"
+    },
+    {
+      "split": "test",
+      "row": 8,
+      "scene": "movi_93",
+      "path": "scenes/test/movi_93.npz",
+      "pair": [
+        1,
+        2
+      ],
+      "impact_frame": 39,
+      "events": [
+        {
+          "frame": 39,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 59,
+          "pair": [
+            1,
+            2
+          ]
+        }
+      ],
+      "objects": 4,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 281,
+          "end": 305,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "daa1ed06901a27739a6edba3c23fbe407a4e617c0948d8f01d755ea267b9f1da"
+    },
+    {
+      "split": "test",
+      "row": 9,
+      "scene": "movi_124",
+      "path": "scenes/test/movi_124.npz",
+      "pair": [
+        1,
+        3
+      ],
+      "impact_frame": 30,
+      "events": [
+        {
+          "frame": 30,
+          "pair": [
+            1,
+            3
+          ]
+        }
+      ],
+      "objects": 4,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 319,
+          "end": 343,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "737e4f985634b884c9f306a19a0ea586b06eebd12879d7058946856d2acc44f0"
+    },
+    {
+      "split": "test",
+      "row": 10,
+      "scene": "movi_126",
+      "path": "scenes/test/movi_126.npz",
+      "pair": [
+        2,
+        5
+      ],
+      "impact_frame": 51,
+      "events": [
+        {
+          "frame": 51,
+          "pair": [
+            2,
+            5
+          ]
+        },
+        {
+          "frame": 172,
+          "pair": [
+            0,
+            4
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 203,
+          "end": 227,
+          "bodies": [
+            6
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 394,
+          "end": 418,
+          "bodies": [
+            0
+          ]
+        }
+      ],
+      "sha256": "4c6f93db0446ffc42aedeff2f7f2ed30f6b65b2bf54cc3527233788680bb8a7e"
+    },
+    {
+      "split": "test",
+      "row": 11,
+      "scene": "movi_131",
+      "path": "scenes/test/movi_131.npz",
+      "pair": [
+        0,
+        3
+      ],
+      "impact_frame": 7,
+      "events": [
+        {
+          "frame": 7,
+          "pair": [
+            0,
+            3
+          ]
+        },
+        {
+          "frame": 74,
+          "pair": [
+            6,
+            8
+          ]
+        },
+        {
+          "frame": 75,
+          "pair": [
+            1,
+            3
+          ]
+        },
+        {
+          "frame": 90,
+          "pair": [
+            1,
+            3
+          ]
+        },
+        {
+          "frame": 106,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 114,
+          "pair": [
+            1,
+            4
+          ]
+        },
+        {
+          "frame": 116,
+          "pair": [
+            0,
+            3
+          ]
+        }
+      ],
+      "objects": 10,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 181,
+          "end": 205,
+          "bodies": [
+            4
+          ]
+        }
+      ],
+      "sha256": "3bae577ec9b9eeff61b0dcc434d7650d445a165ce5fc8943c5e66e4013adb118"
+    },
+    {
+      "split": "test",
+      "row": 12,
+      "scene": "movi_140",
+      "path": "scenes/test/movi_140.npz",
+      "pair": [
+        0,
+        2
+      ],
+      "impact_frame": 8,
+      "events": [
+        {
+          "frame": 8,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 23,
+          "pair": [
+            2,
+            3
+          ]
+        },
+        {
+          "frame": 30,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 61,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 73,
+          "pair": [
+            0,
+            1
+          ]
+        },
+        {
+          "frame": 112,
+          "pair": [
+            0,
+            6
+          ]
+        },
+        {
+          "frame": 123,
+          "pair": [
+            0,
+            6
+          ]
+        },
+        {
+          "frame": 149,
+          "pair": [
+            3,
+            4
+          ]
+        }
+      ],
+      "objects": 8,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 215,
+          "end": 239,
+          "bodies": [
+            1
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 352,
+          "end": 376,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "4e7ed5c8ececc8b9ca1f7d2a13c41a7689651178fa58c501f89a5a3250fac3df"
+    },
+    {
+      "split": "test",
+      "row": 13,
+      "scene": "movi_143",
+      "path": "scenes/test/movi_143.npz",
+      "pair": [
+        3,
+        5
+      ],
+      "impact_frame": 12,
+      "events": [
+        {
+          "frame": 12,
+          "pair": [
+            3,
+            5
+          ]
+        },
+        {
+          "frame": 47,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 64,
+          "pair": [
+            0,
+            5
+          ]
+        },
+        {
+          "frame": 67,
+          "pair": [
+            0,
+            2
+          ]
+        },
+        {
+          "frame": 68,
+          "pair": [
+            0,
+            5
+          ]
+        }
+      ],
+      "objects": 7,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 238,
+          "end": 262,
+          "bodies": [
+            1
+          ]
+        }
+      ],
+      "sha256": "ddc30619bf937b5d3cd25ce3e78498f0745fd3b7cf91eb6255ff0c5b38687873"
+    },
+    {
+      "split": "test",
+      "row": 14,
+      "scene": "movi_152",
+      "path": "scenes/test/movi_152.npz",
+      "pair": null,
+      "impact_frame": null,
+      "events": [],
+      "objects": 7,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 213,
+          "end": 237,
+          "bodies": [
+            2
+          ]
+        }
+      ],
+      "sha256": "3992782f031ba4c25bc34f5f6146c1d8e46ad493e81bd00d5d1322b026e28cc5"
+    },
+    {
+      "split": "test",
+      "row": 15,
+      "scene": "movi_172",
+      "path": "scenes/test/movi_172.npz",
+      "pair": [
+        3,
+        7
+      ],
+      "impact_frame": 11,
+      "events": [
+        {
+          "frame": 11,
+          "pair": [
+            3,
+            7
+          ]
+        },
+        {
+          "frame": 57,
+          "pair": [
+            4,
+            8
+          ]
+        },
+        {
+          "frame": 83,
+          "pair": [
+            5,
+            8
+          ]
+        },
+        {
+          "frame": 86,
+          "pair": [
+            1,
+            2
+          ]
+        },
+        {
+          "frame": 147,
+          "pair": [
+            5,
+            9
+          ]
+        },
+        {
+          "frame": 149,
+          "pair": [
+            0,
+            7
+          ]
+        }
+      ],
+      "objects": 10,
+      "recovered_objects": 0,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 225,
+          "end": 249,
+          "bodies": [
+            1
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 378,
+          "end": 402,
+          "bodies": [
+            3
+          ]
+        }
+      ],
+      "sha256": "d992442e3050b3cd660f738c3e69eec11bcef90e7516d38c27011a0e3d3248fd"
+    }
+  ]
+}

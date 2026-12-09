@@ -1,0 +1,1232 @@
+{
+  "revision": "e78514b479b11acfa5d23d28f1211d7830646ff9",
+  "count": 128,
+  "bootstrap_seed": 20261209,
+  "bootstrap_draws": 10000,
+  "previous": [
+    "movi_4",
+    "movi_72"
+  ],
+  "units": {
+    "impulse": "N s",
+    "position": "m",
+    "rotation": "rad",
+    "velocity": "m/s",
+    "omega": "rad/s"
+  },
+  "impact_target": "Inferred gravity-corrected net impulse on bodies from consecutive trajectory velocities",
+  "pair_convention": "Signed sum of pair-edge impulses on higher numbered body",
+  "rollout": "Start once from observed first frame, update all bodies; body/time means exclude initial frame",
+  "uncertainty": "Equal scene weight after averaging its windows; paired percentile bootstrap resamples scenes",
+  "scenes": [
+    {
+      "scene": "movi_4",
+      "row": 0,
+      "path": "scenes/test/movi_4.npz",
+      "sha256": "d9f8bb9b520f200f5a1bea6b7703df4619b6d46c3e46aed6bd9165a1bc2e0a23",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "impact": null
+        },
+        {
+          "phase": "impact",
+          "first": 23,
+          "last": 71,
+          "ids": [
+            0,
+            2
+          ],
+          "impact": 31
+        },
+        {
+          "phase": "impact",
+          "first": 44,
+          "last": 92,
+          "ids": [
+            0,
+            2
+          ],
+          "impact": 52
+        },
+        {
+          "phase": "impact",
+          "first": 61,
+          "last": 109,
+          "ids": [
+            2,
+            3
+          ],
+          "impact": 69
+        },
+        {
+          "phase": "impact",
+          "first": 71,
+          "last": 119,
+          "ids": [
+            0,
+            3
+          ],
+          "impact": 79
+        },
+        {
+          "phase": "impact",
+          "first": 85,
+          "last": 133,
+          "ids": [
+            2,
+            6
+          ],
+          "impact": 93
+        },
+        {
+          "phase": "impact",
+          "first": 86,
+          "last": 134,
+          "ids": [
+            2,
+            6
+          ],
+          "impact": 94
+        },
+        {
+          "phase": "impact",
+          "first": 89,
+          "last": 137,
+          "ids": [
+            1,
+            3
+          ],
+          "impact": 97
+        },
+        {
+          "phase": "impact",
+          "first": 89,
+          "last": 137,
+          "ids": [
+            2,
+            5
+          ],
+          "impact": 97
+        },
+        {
+          "phase": "impact",
+          "first": 90,
+          "last": 138,
+          "ids": [
+            1,
+            7
+          ],
+          "impact": 98
+        },
+        {
+          "phase": "impact",
+          "first": 104,
+          "last": 152,
+          "ids": [
+            2,
+            6
+          ],
+          "impact": 112
+        },
+        {
+          "phase": "impact",
+          "first": 107,
+          "last": 155,
+          "ids": [
+            1,
+            7
+          ],
+          "impact": 115
+        },
+        {
+          "phase": "impact",
+          "first": 117,
+          "last": 165,
+          "ids": [
+            1,
+            2
+          ],
+          "impact": 125
+        },
+        {
+          "phase": "impact",
+          "first": 125,
+          "last": 173,
+          "ids": [
+            1,
+            2
+          ],
+          "impact": 133
+        },
+        {
+          "phase": "impact",
+          "first": 223,
+          "last": 271,
+          "ids": [
+            0,
+            1
+          ],
+          "impact": 231
+        },
+        {
+          "phase": "impact",
+          "first": 247,
+          "last": 295,
+          "ids": [
+            0,
+            1
+          ],
+          "impact": 255
+        },
+        {
+          "phase": "support",
+          "first": 177,
+          "last": 201,
+          "ids": [
+            4
+          ],
+          "impact": null
+        },
+        {
+          "phase": "rest",
+          "first": 411,
+          "last": 435,
+          "ids": [
+            0
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_40",
+      "row": 1,
+      "path": "scenes/test/movi_40.npz",
+      "sha256": "f24d9c4adc6271da3630a55b40e4a28c0cadc54ac65047986c8a2c20a3db4289",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2
+          ],
+          "impact": null
+        },
+        {
+          "phase": "support",
+          "first": 426,
+          "last": 450,
+          "ids": [
+            0
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_47",
+      "row": 2,
+      "path": "scenes/test/movi_47.npz",
+      "sha256": "ac388993198476a2a08ec15e21c7959e96c64233a4f7ddd2cee97bc0318aa5df",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "impact": null
+        },
+        {
+          "phase": "support",
+          "first": 226,
+          "last": 250,
+          "ids": [
+            1
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_54",
+      "row": 3,
+      "path": "scenes/test/movi_54.npz",
+      "sha256": "525e8c60a34aac64740d49b9243041be0db45164af5e0f8378abacf7a81a14ca",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "impact": null
+        },
+        {
+          "phase": "impact",
+          "first": 38,
+          "last": 86,
+          "ids": [
+            0,
+            3
+          ],
+          "impact": 46
+        },
+        {
+          "phase": "impact",
+          "first": 144,
+          "last": 192,
+          "ids": [
+            0,
+            4
+          ],
+          "impact": 152
+        },
+        {
+          "phase": "support",
+          "first": 189,
+          "last": 213,
+          "ids": [
+            1
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_55",
+      "row": 4,
+      "path": "scenes/test/movi_55.npz",
+      "sha256": "9dbc9208cc154c04874d1360401584357069e60fc93b91d3ca2021db297618a4",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "impact": null
+        },
+        {
+          "phase": "impact",
+          "first": 103,
+          "last": 151,
+          "ids": [
+            0,
+            1
+          ],
+          "impact": 111
+        },
+        {
+          "phase": "impact",
+          "first": 129,
+          "last": 177,
+          "ids": [
+            0,
+            1
+          ],
+          "impact": 137
+        },
+        {
+          "phase": "support",
+          "first": 186,
+          "last": 210,
+          "ids": [
+            4
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_72",
+      "row": 5,
+      "path": "scenes/test/movi_72.npz",
+      "sha256": "7b0fe567f9e7bd7d7e0d70bbe6b502b39981917a7c8766dd549ee335dd2662d0",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "impact": null
+        },
+        {
+          "phase": "impact",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            3,
+            5
+          ],
+          "impact": 8
+        },
+        {
+          "phase": "impact",
+          "first": 25,
+          "last": 73,
+          "ids": [
+            3,
+            6
+          ],
+          "impact": 33
+        },
+        {
+          "phase": "impact",
+          "first": 29,
+          "last": 77,
+          "ids": [
+            2,
+            3
+          ],
+          "impact": 37
+        },
+        {
+          "phase": "impact",
+          "first": 46,
+          "last": 94,
+          "ids": [
+            0,
+            1
+          ],
+          "impact": 54
+        },
+        {
+          "phase": "impact",
+          "first": 51,
+          "last": 99,
+          "ids": [
+            3,
+            5
+          ],
+          "impact": 59
+        },
+        {
+          "phase": "impact",
+          "first": 72,
+          "last": 120,
+          "ids": [
+            0,
+            1
+          ],
+          "impact": 80
+        },
+        {
+          "phase": "impact",
+          "first": 91,
+          "last": 139,
+          "ids": [
+            0,
+            3
+          ],
+          "impact": 99
+        },
+        {
+          "phase": "impact",
+          "first": 103,
+          "last": 151,
+          "ids": [
+            0,
+            1
+          ],
+          "impact": 111
+        },
+        {
+          "phase": "impact",
+          "first": 105,
+          "last": 153,
+          "ids": [
+            0,
+            2
+          ],
+          "impact": 113
+        },
+        {
+          "phase": "impact",
+          "first": 161,
+          "last": 209,
+          "ids": [
+            2,
+            6
+          ],
+          "impact": 169
+        },
+        {
+          "phase": "support",
+          "first": 172,
+          "last": 196,
+          "ids": [
+            5
+          ],
+          "impact": null
+        },
+        {
+          "phase": "rest",
+          "first": 415,
+          "last": 439,
+          "ids": [
+            1
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_78",
+      "row": 6,
+      "path": "scenes/test/movi_78.npz",
+      "sha256": "fe9bf66156f00c021ce6ea6a9a675ed762993d60ee4a20a4ecc58ed6dc2c45fc",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "impact": null
+        },
+        {
+          "phase": "impact",
+          "first": 6,
+          "last": 54,
+          "ids": [
+            4,
+            6
+          ],
+          "impact": 14
+        },
+        {
+          "phase": "impact",
+          "first": 84,
+          "last": 132,
+          "ids": [
+            0,
+            4
+          ],
+          "impact": 92
+        },
+        {
+          "phase": "impact",
+          "first": 171,
+          "last": 219,
+          "ids": [
+            1,
+            6
+          ],
+          "impact": 179
+        },
+        {
+          "phase": "impact",
+          "first": 183,
+          "last": 231,
+          "ids": [
+            1,
+            6
+          ],
+          "impact": 191
+        },
+        {
+          "phase": "support",
+          "first": 176,
+          "last": 200,
+          "ids": [
+            5
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_82",
+      "row": 7,
+      "path": "scenes/test/movi_82.npz",
+      "sha256": "bc16b15fefe1ff266471e3e518992d6b173f7ea70f2dfb2a81a5f0850023d417",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "impact": null
+        },
+        {
+          "phase": "impact",
+          "first": 107,
+          "last": 155,
+          "ids": [
+            3,
+            4
+          ],
+          "impact": 115
+        },
+        {
+          "phase": "impact",
+          "first": 133,
+          "last": 181,
+          "ids": [
+            1,
+            2
+          ],
+          "impact": 141
+        },
+        {
+          "phase": "support",
+          "first": 248,
+          "last": 272,
+          "ids": [
+            2
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_93",
+      "row": 8,
+      "path": "scenes/test/movi_93.npz",
+      "sha256": "daa1ed06901a27739a6edba3c23fbe407a4e617c0948d8f01d755ea267b9f1da",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "impact": null
+        },
+        {
+          "phase": "impact",
+          "first": 31,
+          "last": 79,
+          "ids": [
+            1,
+            2
+          ],
+          "impact": 39
+        },
+        {
+          "phase": "impact",
+          "first": 51,
+          "last": 99,
+          "ids": [
+            1,
+            2
+          ],
+          "impact": 59
+        },
+        {
+          "phase": "support",
+          "first": 281,
+          "last": 305,
+          "ids": [
+            2
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_124",
+      "row": 9,
+      "path": "scenes/test/movi_124.npz",
+      "sha256": "737e4f985634b884c9f306a19a0ea586b06eebd12879d7058946856d2acc44f0",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "impact": null
+        },
+        {
+          "phase": "impact",
+          "first": 22,
+          "last": 70,
+          "ids": [
+            1,
+            3
+          ],
+          "impact": 30
+        },
+        {
+          "phase": "support",
+          "first": 319,
+          "last": 343,
+          "ids": [
+            2
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_126",
+      "row": 10,
+      "path": "scenes/test/movi_126.npz",
+      "sha256": "4c6f93db0446ffc42aedeff2f7f2ed30f6b65b2bf54cc3527233788680bb8a7e",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "impact": null
+        },
+        {
+          "phase": "impact",
+          "first": 43,
+          "last": 91,
+          "ids": [
+            2,
+            5
+          ],
+          "impact": 51
+        },
+        {
+          "phase": "impact",
+          "first": 164,
+          "last": 212,
+          "ids": [
+            0,
+            4
+          ],
+          "impact": 172
+        },
+        {
+          "phase": "support",
+          "first": 203,
+          "last": 227,
+          "ids": [
+            6
+          ],
+          "impact": null
+        },
+        {
+          "phase": "rest",
+          "first": 394,
+          "last": 418,
+          "ids": [
+            0
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_131",
+      "row": 11,
+      "path": "scenes/test/movi_131.npz",
+      "sha256": "3bae577ec9b9eeff61b0dcc434d7650d445a165ce5fc8943c5e66e4013adb118",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "impact": null
+        },
+        {
+          "phase": "impact",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            3
+          ],
+          "impact": 7
+        },
+        {
+          "phase": "impact",
+          "first": 66,
+          "last": 114,
+          "ids": [
+            6,
+            8
+          ],
+          "impact": 74
+        },
+        {
+          "phase": "impact",
+          "first": 67,
+          "last": 115,
+          "ids": [
+            1,
+            3
+          ],
+          "impact": 75
+        },
+        {
+          "phase": "impact",
+          "first": 82,
+          "last": 130,
+          "ids": [
+            1,
+            3
+          ],
+          "impact": 90
+        },
+        {
+          "phase": "impact",
+          "first": 98,
+          "last": 146,
+          "ids": [
+            1,
+            2
+          ],
+          "impact": 106
+        },
+        {
+          "phase": "impact",
+          "first": 106,
+          "last": 154,
+          "ids": [
+            1,
+            4
+          ],
+          "impact": 114
+        },
+        {
+          "phase": "impact",
+          "first": 108,
+          "last": 156,
+          "ids": [
+            0,
+            3
+          ],
+          "impact": 116
+        },
+        {
+          "phase": "support",
+          "first": 181,
+          "last": 205,
+          "ids": [
+            4
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_140",
+      "row": 12,
+      "path": "scenes/test/movi_140.npz",
+      "sha256": "4e7ed5c8ececc8b9ca1f7d2a13c41a7689651178fa58c501f89a5a3250fac3df",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "impact": null
+        },
+        {
+          "phase": "impact",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            2
+          ],
+          "impact": 8
+        },
+        {
+          "phase": "impact",
+          "first": 15,
+          "last": 63,
+          "ids": [
+            2,
+            3
+          ],
+          "impact": 23
+        },
+        {
+          "phase": "impact",
+          "first": 22,
+          "last": 70,
+          "ids": [
+            0,
+            2
+          ],
+          "impact": 30
+        },
+        {
+          "phase": "impact",
+          "first": 53,
+          "last": 101,
+          "ids": [
+            0,
+            2
+          ],
+          "impact": 61
+        },
+        {
+          "phase": "impact",
+          "first": 65,
+          "last": 113,
+          "ids": [
+            0,
+            1
+          ],
+          "impact": 73
+        },
+        {
+          "phase": "impact",
+          "first": 104,
+          "last": 152,
+          "ids": [
+            0,
+            6
+          ],
+          "impact": 112
+        },
+        {
+          "phase": "impact",
+          "first": 115,
+          "last": 163,
+          "ids": [
+            0,
+            6
+          ],
+          "impact": 123
+        },
+        {
+          "phase": "impact",
+          "first": 141,
+          "last": 189,
+          "ids": [
+            3,
+            4
+          ],
+          "impact": 149
+        },
+        {
+          "phase": "support",
+          "first": 215,
+          "last": 239,
+          "ids": [
+            1
+          ],
+          "impact": null
+        },
+        {
+          "phase": "rest",
+          "first": 352,
+          "last": 376,
+          "ids": [
+            3
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_143",
+      "row": 13,
+      "path": "scenes/test/movi_143.npz",
+      "sha256": "ddc30619bf937b5d3cd25ce3e78498f0745fd3b7cf91eb6255ff0c5b38687873",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "impact": null
+        },
+        {
+          "phase": "impact",
+          "first": 4,
+          "last": 52,
+          "ids": [
+            3,
+            5
+          ],
+          "impact": 12
+        },
+        {
+          "phase": "impact",
+          "first": 39,
+          "last": 87,
+          "ids": [
+            0,
+            2
+          ],
+          "impact": 47
+        },
+        {
+          "phase": "impact",
+          "first": 56,
+          "last": 104,
+          "ids": [
+            0,
+            5
+          ],
+          "impact": 64
+        },
+        {
+          "phase": "impact",
+          "first": 59,
+          "last": 107,
+          "ids": [
+            0,
+            2
+          ],
+          "impact": 67
+        },
+        {
+          "phase": "impact",
+          "first": 60,
+          "last": 108,
+          "ids": [
+            0,
+            5
+          ],
+          "impact": 68
+        },
+        {
+          "phase": "support",
+          "first": 238,
+          "last": 262,
+          "ids": [
+            1
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_152",
+      "row": 14,
+      "path": "scenes/test/movi_152.npz",
+      "sha256": "3992782f031ba4c25bc34f5f6146c1d8e46ad493e81bd00d5d1322b026e28cc5",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "impact": null
+        },
+        {
+          "phase": "support",
+          "first": 213,
+          "last": 237,
+          "ids": [
+            2
+          ],
+          "impact": null
+        }
+      ]
+    },
+    {
+      "scene": "movi_172",
+      "row": 15,
+      "path": "scenes/test/movi_172.npz",
+      "sha256": "d992442e3050b3cd660f738c3e69eec11bcef90e7516d38c27011a0e3d3248fd",
+      "windows": [
+        {
+          "phase": "prefix",
+          "first": 0,
+          "last": 48,
+          "ids": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "impact": null
+        },
+        {
+          "phase": "impact",
+          "first": 3,
+          "last": 51,
+          "ids": [
+            3,
+            7
+          ],
+          "impact": 11
+        },
+        {
+          "phase": "impact",
+          "first": 49,
+          "last": 97,
+          "ids": [
+            4,
+            8
+          ],
+          "impact": 57
+        },
+        {
+          "phase": "impact",
+          "first": 75,
+          "last": 123,
+          "ids": [
+            5,
+            8
+          ],
+          "impact": 83
+        },
+        {
+          "phase": "impact",
+          "first": 78,
+          "last": 126,
+          "ids": [
+            1,
+            2
+          ],
+          "impact": 86
+        },
+        {
+          "phase": "impact",
+          "first": 139,
+          "last": 187,
+          "ids": [
+            5,
+            9
+          ],
+          "impact": 147
+        },
+        {
+          "phase": "impact",
+          "first": 141,
+          "last": 189,
+          "ids": [
+            0,
+            7
+          ],
+          "impact": 149
+        },
+        {
+          "phase": "support",
+          "first": 225,
+          "last": 249,
+          "ids": [
+            1
+          ],
+          "impact": null
+        },
+        {
+          "phase": "rest",
+          "first": 378,
+          "last": 402,
+          "ids": [
+            3
+          ],
+          "impact": null
+        }
+      ]
+    }
+  ]
+}

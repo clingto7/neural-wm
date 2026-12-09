@@ -10,3 +10,5 @@
 - [协作与任务跟踪](AGENTS.md)
 
 首轮动力学实验已完成。可直接观看[未见场景的同步三路回放](experiments/dynamics/results/replay.mp4)，或按[推演命令与评估结果](experiments/dynamics/README.md)从相同初态重跑。仓库随附[公开数据子集](experiments/data/README.md)、[训练权重与验证记录](experiments/dynamics/TRAINING.md)和[解析受控用例](experiments/dynamics/CONTROLS.md)。
+
+[扩大 MOVi-A 训练与测试](experiments/scale/README.md)比较了 6、64 和 960 个训练场景，并提供损失曲线和同一撞击的回放。

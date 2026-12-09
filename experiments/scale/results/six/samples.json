@@ -1,0 +1,42 @@
+{
+  "train": {
+    "movi_1": {
+      "sampled": 93,
+      "with_edges": 82
+    },
+    "movi_2": {
+      "sampled": 94,
+      "with_edges": 89
+    },
+    "movi_3": {
+      "sampled": 94,
+      "with_edges": 89
+    },
+    "movi_5": {
+      "sampled": 100,
+      "with_edges": 96
+    },
+    "movi_6": {
+      "sampled": 88,
+      "with_edges": 84
+    },
+    "movi_7": {
+      "sampled": 89,
+      "with_edges": 79
+    }
+  },
+  "validation": {
+    "movi_15": {
+      "sampled": 100,
+      "with_edges": 94
+    },
+    "movi_27": {
+      "sampled": 95,
+      "with_edges": 87
+    }
+  },
+  "setup_seconds": 1.022819917,
+  "sample_cache_bytes": 29019056,
+  "train_active_bodies": 2724,
+  "validation_active_bodies": 908
+}

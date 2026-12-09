@@ -1,0 +1,28 @@
+{
+  "seed": 20261209,
+  "count": 128,
+  "width": 48,
+  "batch_size": 8,
+  "learning_rate": 0.001,
+  "angular_weight": 0.04,
+  "threads": 2,
+  "control_epochs": 72,
+  "minimum_expanded_epochs": 72,
+  "maximum_expanded_epochs": 160,
+  "patience_epochs": 16,
+  "patience_relative_improvement": 0.01,
+  "validation_scenes": [
+    "movi_15",
+    "movi_27"
+  ],
+  "full_min_updates": 51624,
+  "full_max_updates": 100000,
+  "full_validation_interval": 1000,
+  "full_patience_updates": 16000,
+  "full_matched_updates": [
+    1170,
+    4680,
+    12906,
+    51624
+  ]
+}

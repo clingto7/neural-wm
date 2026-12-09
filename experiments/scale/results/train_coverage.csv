@@ -1,0 +1,4 @@
+train_scenes,centers_per_body,sampled_frames,inferred_pair_steps,sampled_pair_steps,sampled_pair_steps_with_target_edge,scenes_with_inferred_pair,scenes_with_sampled_pair,scenes_with_sampled_target_edge
+6,128,558,32,23,17,6,6,4
+64,128,6186,252,193,156,52,52,49
+960,128,92315,3531,2775,2435,754,754,734

@@ -1,0 +1,274 @@
+{
+  "train": {
+    "movi_1": {
+      "sampled": 93,
+      "with_edges": 82
+    },
+    "movi_2": {
+      "sampled": 94,
+      "with_edges": 89
+    },
+    "movi_3": {
+      "sampled": 94,
+      "with_edges": 89
+    },
+    "movi_5": {
+      "sampled": 100,
+      "with_edges": 96
+    },
+    "movi_6": {
+      "sampled": 88,
+      "with_edges": 84
+    },
+    "movi_7": {
+      "sampled": 89,
+      "with_edges": 79
+    },
+    "movi_8": {
+      "sampled": 98,
+      "with_edges": 97
+    },
+    "movi_9": {
+      "sampled": 100,
+      "with_edges": 94
+    },
+    "movi_10": {
+      "sampled": 96,
+      "with_edges": 88
+    },
+    "movi_11": {
+      "sampled": 99,
+      "with_edges": 91
+    },
+    "movi_12": {
+      "sampled": 92,
+      "with_edges": 85
+    },
+    "movi_13": {
+      "sampled": 98,
+      "with_edges": 94
+    },
+    "movi_14": {
+      "sampled": 97,
+      "with_edges": 87
+    },
+    "movi_17": {
+      "sampled": 91,
+      "with_edges": 89
+    },
+    "movi_18": {
+      "sampled": 100,
+      "with_edges": 92
+    },
+    "movi_19": {
+      "sampled": 94,
+      "with_edges": 88
+    },
+    "movi_20": {
+      "sampled": 95,
+      "with_edges": 82
+    },
+    "movi_21": {
+      "sampled": 101,
+      "with_edges": 99
+    },
+    "movi_22": {
+      "sampled": 99,
+      "with_edges": 93
+    },
+    "movi_23": {
+      "sampled": 97,
+      "with_edges": 90
+    },
+    "movi_24": {
+      "sampled": 100,
+      "with_edges": 95
+    },
+    "movi_25": {
+      "sampled": 92,
+      "with_edges": 89
+    },
+    "movi_28": {
+      "sampled": 99,
+      "with_edges": 90
+    },
+    "movi_29": {
+      "sampled": 98,
+      "with_edges": 90
+    },
+    "movi_30": {
+      "sampled": 90,
+      "with_edges": 85
+    },
+    "movi_31": {
+      "sampled": 95,
+      "with_edges": 93
+    },
+    "movi_32": {
+      "sampled": 99,
+      "with_edges": 88
+    },
+    "movi_33": {
+      "sampled": 98,
+      "with_edges": 88
+    },
+    "movi_34": {
+      "sampled": 96,
+      "with_edges": 87
+    },
+    "movi_35": {
+      "sampled": 100,
+      "with_edges": 96
+    },
+    "movi_36": {
+      "sampled": 96,
+      "with_edges": 86
+    },
+    "movi_38": {
+      "sampled": 102,
+      "with_edges": 95
+    },
+    "movi_41": {
+      "sampled": 93,
+      "with_edges": 90
+    },
+    "movi_42": {
+      "sampled": 100,
+      "with_edges": 92
+    },
+    "movi_43": {
+      "sampled": 90,
+      "with_edges": 81
+    },
+    "movi_44": {
+      "sampled": 95,
+      "with_edges": 89
+    },
+    "movi_48": {
+      "sampled": 96,
+      "with_edges": 88
+    },
+    "movi_49": {
+      "sampled": 97,
+      "with_edges": 84
+    },
+    "movi_51": {
+      "sampled": 100,
+      "with_edges": 94
+    },
+    "movi_53": {
+      "sampled": 102,
+      "with_edges": 94
+    },
+    "movi_56": {
+      "sampled": 99,
+      "with_edges": 89
+    },
+    "movi_57": {
+      "sampled": 93,
+      "with_edges": 84
+    },
+    "movi_58": {
+      "sampled": 97,
+      "with_edges": 93
+    },
+    "movi_59": {
+      "sampled": 99,
+      "with_edges": 87
+    },
+    "movi_60": {
+      "sampled": 95,
+      "with_edges": 86
+    },
+    "movi_61": {
+      "sampled": 95,
+      "with_edges": 82
+    },
+    "movi_62": {
+      "sampled": 102,
+      "with_edges": 97
+    },
+    "movi_63": {
+      "sampled": 96,
+      "with_edges": 86
+    },
+    "movi_64": {
+      "sampled": 98,
+      "with_edges": 90
+    },
+    "movi_65": {
+      "sampled": 95,
+      "with_edges": 89
+    },
+    "movi_66": {
+      "sampled": 95,
+      "with_edges": 88
+    },
+    "movi_68": {
+      "sampled": 99,
+      "with_edges": 92
+    },
+    "movi_69": {
+      "sampled": 97,
+      "with_edges": 91
+    },
+    "movi_70": {
+      "sampled": 96,
+      "with_edges": 84
+    },
+    "movi_71": {
+      "sampled": 95,
+      "with_edges": 87
+    },
+    "movi_73": {
+      "sampled": 102,
+      "with_edges": 99
+    },
+    "movi_75": {
+      "sampled": 98,
+      "with_edges": 97
+    },
+    "movi_76": {
+      "sampled": 96,
+      "with_edges": 94
+    },
+    "movi_77": {
+      "sampled": 90,
+      "with_edges": 80
+    },
+    "movi_79": {
+      "sampled": 103,
+      "with_edges": 101
+    },
+    "movi_81": {
+      "sampled": 98,
+      "with_edges": 88
+    },
+    "movi_83": {
+      "sampled": 94,
+      "with_edges": 92
+    },
+    "movi_84": {
+      "sampled": 101,
+      "with_edges": 88
+    },
+    "movi_85": {
+      "sampled": 100,
+      "with_edges": 90
+    }
+  },
+  "validation": {
+    "movi_15": {
+      "sampled": 100,
+      "with_edges": 94
+    },
+    "movi_27": {
+      "sampled": 95,
+      "with_edges": 87
+    }
+  },
+  "setup_seconds": 8.34718975,
+  "sample_cache_bytes": 229216448,
+  "train_active_bodies": 28113,
+  "validation_active_bodies": 908
+}
