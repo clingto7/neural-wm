@@ -19,11 +19,10 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def extract(row, destination):
+def extract(row):
     arrays = {key: np.asarray(row[key]) for key in STATIC}
     arrays.update({key: np.asarray(row[key], dtype='<f4') for key in DYNAMIC})
-    destination.parent.mkdir(exist_ok=True, parents=True)
-    np.savez_compressed(destination, **arrays)
+    return arrays
 
 
 def main():
@@ -40,12 +39,15 @@ def main():
             if response.headers.get('x-revision') != REV:
                 raise ValueError(f'rows API did not serve requested revision {REV}')
             row = json.load(response)['rows'][0]['row']
-        assert (row['scene'], row['split']) == (item['scene'], item['split'])
+        if (row['scene'], row['split']) != (item['scene'], item['split']):
+            raise ValueError(f"unexpected scene at row {item['row']} of {item['split']}")
         dest = target / item['path']
-        extract(row, dest)
-        with np.load(dest) as rebuilt, np.load(ROOT / item['path']) as expected:
+        rebuilt = extract(row)
+        with np.load(ROOT / item['path'], allow_pickle=False) as expected:
             for field in expected:
                 np.testing.assert_array_equal(rebuilt[field], expected[field])
+        dest.parent.mkdir(exist_ok=True, parents=True)
+        np.savez_compressed(dest, **rebuilt)
     (target / 'meshes').mkdir(exist_ok=True, parents=True)
     for shape, checksum in manifest['mesh_sha256'].items():
         url = f'https://huggingface.co/datasets/{REPO}/resolve/{REV}/assets/kubasic/{shape}/collision_geometry.obj'

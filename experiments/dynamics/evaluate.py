@@ -10,14 +10,13 @@ from scipy.spatial.transform import Rotation
 from .metrics import MeshMeasurements, state_errors
 from .model import load_response
 from .physics import analytical, graph, step
-from .replay import Replay
 from .scene import load_scene
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 RESULTS = Path(__file__).resolve().parent / "results"
 
 
-def trace(scene, meshes, name, phase, first, last, ids, count, network, movie=None):
+def trace(scene, meshes, name, phase, first, last, ids, count, network, movie=None, impact_frame=None):
     """Both predictors get the observed initial state exactly once per window."""
     initial = scene.state(first)
     states = {"GNN": initial, "Analytical": initial}
@@ -46,7 +45,8 @@ def trace(scene, meshes, name, phase, first, last, ids, count, network, movie=No
                                  angular_displacement_rad=float(spin.magnitude().max())))
                 if movie:
                     if video is None:
-                        video = Replay(movie, g, ids, 12, name)
+                        from .replay import Replay
+                        video = Replay(movie, g, ids, 12, name, impact_frame)
                     panels.append((method, g, state, metrics["position_m"], metrics["rotation_rad"]))
                 if method in response and frame < last:
                     states[method] = step(scene.bodies, state, scene.dt, response=response[method],
@@ -89,6 +89,8 @@ def main():
     parser.add_argument("--counts", type=int, nargs="+", default=[128, 256])
     parser.add_argument("--no-video", action="store_true")
     args = parser.parse_args()
+    if min(args.counts) < 1 or len(args.counts) != len(set(args.counts)):
+        parser.error("--counts requires distinct positive integers")
     args.out.mkdir(exist_ok=True, parents=True)
     records = json.loads((DATA / "manifest.json").read_text())["scenes"]
     network = load_response()
@@ -107,7 +109,7 @@ def main():
                     movie = args.out / "replay.mp4"
                     has_movie = True
                 rows.extend(trace(scene, meshes, record["scene"], phase, first, last, ids,
-                                  count, network, movie))
+                                  count, network, movie, record["impact_frame"]))
     if not rows:
         raise ValueError("No held-out windows in the dataset manifest")
     write_csv(args.out / "frames.csv", rows)

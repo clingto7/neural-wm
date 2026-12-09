@@ -49,7 +49,16 @@ def support_windows(data, length=24):
             spin = np.linalg.norm(data['angular_velocities'][:, i], axis=1)
             slow = (speed < .03) & (spin < .08)
             ok = (abs(z) < .02) & (slow if phase == 'rest' else ~slow)
-            starts = np.flatnonzero(np.convolve(ok, np.ones(length+1), 'valid') == length+1)
+            valid = np.convolve(ok, np.ones(length+1), 'valid') == length+1
+            if phase == 'support':
+                # Require sustained load as well as proximity. Slow ballistic arcs can
+                # spend the whole geometric window within two centimetres of the plane.
+                dt = 1 / float(data['frame_rate'])
+                gravity_z = float(data['gravity'][2])
+                dv_z = np.diff(data['velocities'][:, i, 2].astype(float))
+                loaded = dv_z - gravity_z * dt >= -0.5 * gravity_z * dt
+                valid &= np.convolve(loaded, np.ones(length), 'valid') == length
+            starts = np.flatnonzero(valid)
             if starts.size:
                 hits.append((int(starts[0]), i))
         if hits:

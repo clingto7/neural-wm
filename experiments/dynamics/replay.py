@@ -20,12 +20,13 @@ def font(size):
 
 
 class Replay:
-    def __init__(self, path, graphs, pair, fps, scene):
+    def __init__(self, path, graphs, pair, fps, scene, impact_frame):
         import shutil
         if not shutil.which("ffmpeg"):
             raise RuntimeError("Writing a replay requires ffmpeg on PATH")
         self.pair = pair
         self.scene = scene
+        self.impact_frame = impact_frame
         self.title_font = font(18)
         self.label_font = font(14)
         # One orthographic camera for all three panels and the full clip.
@@ -56,8 +57,9 @@ class Replay:
         pair_nodes = np.isin(g.owner, self.pair)
         for color, body in zip(PALETTE, self.pair):
             cloud = pts[g.owner == body]
-            outline = [tuple(v) for v in cloud[ConvexHull(cloud).vertices]]
-            d.line(outline + outline[:1], fill=color, width=1)
+            if len(cloud) >= 3 and np.linalg.matrix_rank(cloud-cloud[0]) == 2:
+                outline = [tuple(v) for v in cloud[ConvexHull(cloud).vertices]]
+                d.line(outline + outline[:1], fill=color, width=1)
             for x, y in cloud:
                 d.ellipse((x-2, y-2, x+2, y+2), fill=color)
             # Project a body-fixed +x axis to make orientation visible even for a sphere.
@@ -81,6 +83,9 @@ class Replay:
             offset = WIDTH*n
             picture, edges = self.geometry(g, state)
             im.paste(picture, (offset, 36))
+            in_event = frame in (self.impact_frame, self.impact_frame+1)
+            cue = f"Trajectory-inferred impact {self.impact_frame} to {self.impact_frame+1}   |   Red: candidate edges"
+            d.text((offset+12, 39), cue, font=self.label_font, fill="#932330" if in_event else "#454d53")
             d.text((offset+12, 7), method, font=self.title_font, fill="#19242c")
             d.text((offset+152, 10), f"{self.scene}   frame {frame}", font=self.label_font, fill="#3c484e")
             label = f"{edges} pair edges    |    pos {pos:.4f} m    rot {angle:.3f} rad"
