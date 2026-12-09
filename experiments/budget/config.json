@@ -1,0 +1,18 @@
+{
+  "seed": 20261209,
+  "widths": [
+    48,
+    96
+  ],
+  "graph_presentations": 18355200,
+  "batch_size": 128,
+  "learning_rate": 0.001,
+  "weight_decay": 0.01,
+  "angular_weight": 0.04,
+  "gradient_norm": 3.0,
+  "selection_interval": 1000,
+  "recovery_interval": 250,
+  "matched_update": 4562,
+  "threads": 2,
+  "final_learning_rate": 0.0001
+}
