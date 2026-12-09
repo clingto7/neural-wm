@@ -8,3 +8,5 @@
 - [刚体接触响应设计](docs/adr/0001-rigid-dynamics.md)
 - [第一次公开轨迹核验与复现](experiments/contact-audit/README.md)
 - [协作与任务跟踪](AGENTS.md)
+
+首轮动力学实验已完成。可直接观看[未见场景的同步三路回放](experiments/dynamics/results/replay.mp4)，或按[推演命令与评估结果](experiments/dynamics/README.md)从相同初态重跑。仓库随附[公开数据子集](experiments/data/README.md)、[训练权重与验证记录](experiments/dynamics/TRAINING.md)和[解析受控用例](experiments/dynamics/CONTROLS.md)。

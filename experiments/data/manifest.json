@@ -1,0 +1,268 @@
+{
+  "revision": "e78514b479b11acfa5d23d28f1211d7830646ff9",
+  "scenes": [
+    {
+      "scene": "movi_1",
+      "path": "scenes/train/movi_1.npz",
+      "split": "train",
+      "row": 0,
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 47,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 138,
+          "end": 162,
+          "bodies": [
+            1
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 344,
+          "end": 368,
+          "bodies": [
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "movi_2",
+      "path": "scenes/train/movi_2.npz",
+      "split": "train",
+      "row": 1,
+      "pair": [
+        1,
+        2
+      ],
+      "impact_frame": 83,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 150,
+          "end": 174,
+          "bodies": [
+            1
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 360,
+          "end": 384,
+          "bodies": [
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "movi_3",
+      "path": "scenes/train/movi_3.npz",
+      "split": "train",
+      "row": 2,
+      "pair": [
+        1,
+        3
+      ],
+      "impact_frame": 124,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 148,
+          "end": 172,
+          "bodies": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "movi_5",
+      "path": "scenes/train/movi_5.npz",
+      "split": "train",
+      "row": 3,
+      "pair": [
+        2,
+        3
+      ],
+      "impact_frame": 49,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 129,
+          "end": 153,
+          "bodies": [
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "movi_6",
+      "path": "scenes/train/movi_6.npz",
+      "split": "train",
+      "row": 4,
+      "pair": [
+        0,
+        2
+      ],
+      "impact_frame": 51,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 162,
+          "end": 186,
+          "bodies": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "movi_7",
+      "path": "scenes/train/movi_7.npz",
+      "split": "train",
+      "row": 5,
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 177,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 244,
+          "end": 268,
+          "bodies": [
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "movi_15",
+      "path": "scenes/validation/movi_15.npz",
+      "split": "validation",
+      "row": 0,
+      "pair": [
+        3,
+        5
+      ],
+      "impact_frame": 36,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 163,
+          "end": 187,
+          "bodies": [
+            7
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 338,
+          "end": 362,
+          "bodies": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "movi_27",
+      "path": "scenes/validation/movi_27.npz",
+      "split": "validation",
+      "row": 3,
+      "pair": [
+        0,
+        3
+      ],
+      "impact_frame": 100,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 189,
+          "end": 213,
+          "bodies": [
+            1
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 429,
+          "end": 453,
+          "bodies": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "movi_4",
+      "path": "scenes/test/movi_4.npz",
+      "split": "test",
+      "row": 0,
+      "pair": [
+        0,
+        2
+      ],
+      "impact_frame": 31,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 111,
+          "end": 135,
+          "bodies": [
+            3
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 411,
+          "end": 435,
+          "bodies": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "scene": "movi_72",
+      "path": "scenes/test/movi_72.npz",
+      "split": "test",
+      "row": 5,
+      "pair": [
+        0,
+        1
+      ],
+      "impact_frame": 54,
+      "windows": [
+        {
+          "phase": "support",
+          "start": 117,
+          "end": 141,
+          "bodies": [
+            5
+          ]
+        },
+        {
+          "phase": "rest",
+          "start": 415,
+          "end": 439,
+          "bodies": [
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "mesh_sha256": {
+    "sphere": "96a605690ddc8eda2cce2f5245537d4a8ebc3c7866f415f159fa7cd634c72307",
+    "cube": "3cf6780cff4fe1a8156dd442cc943067e704f9436355655567acbb143a727f4e",
+    "cylinder": "96ccec6bd37f843acacf690106d66c54b606f7e055f626581e04e0ce1f54965f"
+  }
+}

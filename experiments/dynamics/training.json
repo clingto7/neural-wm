@@ -1,0 +1,10 @@
+{
+  "seed": 20261209,
+  "count": 128,
+  "width": 48,
+  "epochs": 18,
+  "batch_size": 8,
+  "learning_rate": 0.001,
+  "angular_weight": 0.04,
+  "threads": 2
+}
