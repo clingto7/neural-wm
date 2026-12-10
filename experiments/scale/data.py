@@ -90,10 +90,10 @@ def validate(data):
         raise ValueError('invalid rigid body')
 
 
-def bottom_heights(data):
+def bottom_heights(data, mesh_loader=mesh):
     heights = []
     for i, shape in enumerate(data['shape']):
-        vertices = mesh(shape)[0] * data['size'][i]
+        vertices = mesh_loader(shape)[0] * data['size'][i]
         w, x, y, z = data['quaternions'][:, i].astype(float).T
         axis = np.stack((2*(x*z-w*y), 2*(y*z+w*x), 1-2*(x*x+y*y)), axis=1)
         heights.append(data['positions'][:, i, 2] + np.einsum('ti,vi->tv', axis, vertices).min(axis=1))
@@ -117,13 +117,13 @@ def ground_windows(data, bottom):
     return windows
 
 
-def events(data, bottom):
+def events(data, bottom, mesh_loader=mesh):
     v = data['velocities'].astype(float)
     impulse = data['mass'][:, None] * (np.diff(v, axis=0) - data['gravity']/data['frame_rate'])
     strengths = np.linalg.norm(impulse, axis=-1)
     spin = np.linalg.norm(np.diff(data['angular_velocities'].astype(float), axis=0), axis=-1)
     centers = data['positions']
-    radii = [np.linalg.norm(mesh(s)[0], axis=1).max() * scale
+    radii = [np.linalg.norm(mesh_loader(s)[0], axis=1).max() * scale
              for s, scale in zip(data['shape'], data['size'])]
     clear = (centers[..., 2] > .85) & (bottom > .005)
     active = clear[:-1] & clear[1:] & (strengths > .3)

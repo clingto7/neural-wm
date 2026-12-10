@@ -12,9 +12,9 @@ DATA = Path(__file__).resolve().parents[1] / "data"
 
 
 @lru_cache(maxsize=None)
-def mesh(shape):
+def mesh(shape, directory=DATA / "meshes"):
     vertices, faces = [], []
-    for line in (DATA / "meshes" / f"{shape}.obj").read_text().splitlines():
+    for line in (directory / f"{shape}.obj").read_text().splitlines():
         fields = line.split()
         if fields[:1] == ["v"]:
             vertices.append(list(map(float, fields[1:4])))
@@ -52,12 +52,12 @@ class Scene:
         return physics.State(p, q, v, w)
 
 
-def load_scene(path, count=128):
+def load_scene(path, count=128, mesh_dir=DATA / "meshes"):
     with np.load(path, allow_pickle=False) as archive:
         a = dict(archive)
     bodies = []
     for i, shape in enumerate(a["shape"]):
-        vertices, faces = mesh(str(shape))
+        vertices, faces = mesh(str(shape), mesh_dir)
         vertices = vertices * a["size"][i]
         mass = a["mass"][i]
         bodies.append(physics.mesh_body(
