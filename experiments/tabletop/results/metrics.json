@@ -1,0 +1,12 @@
+{
+  "cube_splats": 1176,
+  "table_splats": 4052,
+  "frames": 48,
+  "duration_s": 1.8880000000000001,
+  "webots_travel_cm": 13.84485532416401,
+  "gnn_travel_cm": 252.58426825306182,
+  "mean_center_error_cm": 103.95840577773525,
+  "max_over_table_penetration_cm": 2.6981091286508274,
+  "center_exits_table_x_s": 1.0,
+  "no_push_max_center_drift_cm": 28.208247570696354
+}
