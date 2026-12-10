@@ -40,3 +40,19 @@ python -m experiments.transfer.sampling "$A_DATA" "$OUT_PILOT"
 ```
 
 [数据来源与字段](https://huggingface.co/datasets/frankzydou/RigidFormer-MOVi) · [A 逐窗口结果](results-a/rollouts.csv) · [B 逐窗口结果](results/rollouts.csv) · [采样对照逐种子结果](results-a/sampling.csv)
+
+## 固定权重的密度实验
+
+用同一份 w96 权重、关闭几何门控，比较每个活动刚体 128、256、512、1024 个基元。沿用上轮的全部验证事件和自主窗口。每个物体包络半径固定为 0.075 m，地面采样固定。各档重新按相同种子采样，点集非嵌套。该实验改变了当前模型的推理密度，未重新训练。
+
+- 事件指标从同一帧真实状态计算。总冲量为同一物体对所有候选边的预测冲量矢量和。参考为第二个物体扣除重力后的动量增量。幅值比为预测幅值除以参考幅值，1 表示相等。方向角仅在各档都有非零预测的同一批事件上统计。
+- 轨迹从碰撞前 8 步开始自主推进 48 步。记录物体对的平均位置和旋转误差。每个窗口的计时包含构图、推理、积分及误差测量，排除场景加载。耗时是本地 CPU 单线程的测量值。
+- [汇总](results/density-summary.csv)、[逐事件](results/density-events.csv)、[逐窗口](results/density-rollouts.csv)及[圆环碰撞的同步回放](results/density.mp4)。视频按 10 FPS 慢放，每一帧对应一个 240 Hz 仿真步，红线表示候选边。
+
+```sh
+python -m experiments.transfer.density "$B_DATA" "$OUT_B"
+python -m experiments.transfer.density_summary "$OUT_B"
+python -m experiments.transfer.density_replay "$B_DATA" "$OUT_B/density.mp4"
+```
+
+399 个事件步中，四档密度的候选覆盖依次为 323、384、397、399。118 个配对窗口的平均位置误差分别为 8.42、6.97、6.09、5.82 cm。512 到 1024 的旋转误差从 0.108 增至 0.113 rad，窗口耗时中位数从 164 增至 368 ms。512 点预测非零的事件中，同事件 1024 / 512 点的预测冲量幅值比中位数为 1.26。该对照支持使用较密采样，也显示冻结模型的响应依赖推理密度。
