@@ -4,6 +4,10 @@
 
 ## 当前主线：增量校准与可微物性辨识
 
+- [5H 单球环境与复现](experiments/calibration/one_ball/README.md) · [匿名输入与世界更新决策](docs/adr/0004-anonymous-scene-and-world-updates.md)
+- [5G 客厅基线](experiments/calibration/README.md#5g--扩展参数和降低几何先验) · [训练、冻结评估和回放](experiments/calibration/full/pipeline.py)
+- 独立研究代码包含[实体修订 A4](experiments/entity_a4/revise.py)、[碰撞支撑 A5](experiments/entity_a5/experiment.py) 与[误差归属 M8](experiments/motion/m8/experiment8.py)。尚未接入 5G。
+
 [启动校准实验台](experiments/calibration/README.md)：弹球演示单物性反演，滑块比较互补观测与重复观测。视觉实验可切换引擎掩码、全帧 RGB、亮度和像素错位。梯度实验用 PyTorch 分别验证轨迹与软投影监督，对照相同动力学和 PyBullet 参考轨迹。尚未使用实拍视频。
 
 显式求解器推进刚体状态。校准器根据预测与观测的差异更新物性估计。每次演示可以重置位姿与速度，但保留对同一世界的认识。先从两个隔离的 PyBullet 世界开始：用一个高度的落球观测校准球与地面的反弹响应，换高度测试。再逐步引入滑动、推动和多体碰撞。
