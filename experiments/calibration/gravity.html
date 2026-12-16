@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural WM · 月面碰撞实验</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/gravity.css">
+<script defer src="/gravity.js"></script>
+<header><b>◍　NEURAL WM</b><a href="http://127.0.0.1:8765/gradients">← 04　梯度实验</a><span>04C–4　/　双刚体</span></header>
+<main>
+<h1>月面碰撞实验</h1>
+<p>同一个动作，同时作用于三个世界。先锁定地球重力，再加入落球观测，看看碰撞结果如何改变。</p>
+<fieldset disabled>
+<section>
+<div class="row options"><label>校准证据　<select id="stage"><option value="1">无观测</option><option value="2" selected>滑动 + 施力 · 锁定地球重力</option><option value="3">仅落球 · 更新重力</option><option value="4">落球 + 滑动 + 施力</option></select></label>
+<button id="add">加入落球观测</button></div>
+<div id="cards"></div>
+<div class="bar" id="learnbar" hidden>
+<label>更新　<select id="mode"><option value="contact">球箱接触阻尼</option><option value="gravity">世界重力</option><option value="box">箱子质量与摩擦</option><option value="all">全部四个参数</option></select></label>
+<button id="learn">录制当前动作并学习</button>
+<small id="progress" role="status">新视频将从当前估计开始拟合</small>
+</div>
+<div class="bar"><button id="play">播放</button><button id="reset">回到起点</button><input id="frame" aria-label="时间" type="range" min="0" max="360" value="0"><output id="clock">0.00 s</output></div>
+</section>
+<div class="row controls"><section>
+<div class="row"><b>新动作</b><div id="presets"><button>临界碰撞</button><button>正碰</button><button>偏碰</button><button>落球</button></div></div>
+<div id="sliders"></div>
+<div class="row"><button id="launch">重新发射</button><button id="left">← 推箱子</button><button id="right">推箱子 →</button></div>
+<small id="status" role="status">正在加载仿真…</small>
+</section><section>
+<b>预测误差 · 全程 1.5 s</b>
+<table><thead><tr><th>质心 RMSE</th><th>校准前</th><th>当前估计</th></tr></thead><tbody id="metrics"></tbody></table>
+<p id="note"></p>
+</section></div>
+<section id="film" hidden>
+<div class="row"><b>监督视频 · Mesh RGB</b><select id="clip" aria-label="视频"><option value="impact">训练 · 球箱正碰</option><option value="drop">训练 · 自由落体</option><option value="slide">训练 · 滑动</option><option value="push">训练 · 施力</option></select>
+<a id="download" download>下载原始 MP4</a></div>
+<div id="strips"></div>
+<div class="bar"><button id="watch">播放视频</button><input id="scrub" aria-label="视频帧" type="range" min="0" max="45" value="12"><output id="number"></output></div>
+<small id="fitinfo"></small></section>
+</fieldset>
+<footer>240 Hz · MuJoCo　/　参数来自启动时的 MJX + RGB 代理校准。切换证据读取拟合结果，发射和推箱子只重算运动。画面为斜投影，三窗共用相机。</footer>
+</main></html>

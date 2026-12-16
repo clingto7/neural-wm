@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural WM · 视觉校准实验台</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/vision.css">
+<script defer src="/vision.js"></script>
+<header><b>◍　NEURAL WM</b><nav><a href="/">01 弹球</a>　<a href="/slide">02 滑块</a>　03 视觉　<a href="/gradients">04 梯度 →</a></nav></header>
+<main>
+  <fieldset disabled>
+    <div class="row wrap">
+      <h1>视觉校准实验台</h1>
+      <select id="mode" aria-label="视觉监督条件">
+        <option value="mask">3A · 实例掩码</option>
+        <option value="rgb" selected>3B · 纯 RGB</option>
+        <option value="dim">3C · 参考亮度 × 0.7</option>
+        <option value="shift">3C · 参考右移 4 px</option>
+      </select>
+      <div><button id="ball">弹球</button> <button id="block">滑块</button></div>
+    </div>
+    <p role="status" id="status">加载斜视相机…</p>
+    <section>
+      <div class="views">
+        <figure><figcaption class="blue">●　参考世界</figcaption><canvas id="oracle" aria-label="参考相机画面"></canvas></figure>
+        <figure><figcaption><b>●　估计世界</b></figcaption><canvas id="prediction" aria-label="掩码估计后的相机画面"></canvas></figure>
+        <figure><figcaption class="row"><span id="metric"></span><output id="score"></output></figcaption><canvas id="difference" aria-label="参考与预测的差异"></canvas></figure>
+      </div>
+      <div class="bar">
+        <button id="play">▶ 播放</button>
+        <input id="time" type="range" min="0" value="0" aria-label="视频时间">
+        <output id="clock"></output>
+      </div>
+      <div class="row strip wrap">
+        <span id="overlap"></span>
+        <small id="legend"><span class="blue">■ 仅参考</span>　<b>■ 仅估计</b>　<span class="common">■ 重合</span></small>
+        <small id="rgbLegend">全帧 RGB 绝对差 · 显示放大 3 倍，MAE 按原值计算</small>
+      </div>
+    </section>
+    <div class="workspace">
+      <section class="panel">
+        <div class="row">演示与测试 <small id="selection"></small></div>
+        <div id="actions"></div>
+        <div class="row">
+          <button id="learn">纳入观测</button><button id="clear">清空校准</button>
+        </div>
+        <small id="samples"></small>
+        <div id="history"></div>
+      </section>
+      <section class="panel">
+        <div class="row">留出位置误差 <small>轴向 RMSE · cm ↓</small></div>
+        <table>
+          <thead><tr><th>动作</th><th>默认</th><th id="method"></th><th>状态</th></tr></thead>
+          <tbody id="errors"></tbody>
+        </table>
+        <small>三维轨迹用于评分。状态列独立用同帧真值位置校准，不参与视觉估计。</small>
+      </section>
+    </div>
+  </fieldset>
+  <footer>PyBullet · 240 Hz　/　192 × 144 · 20 fps　/　切换条件会按原演示序列重新拟合；3B、3C 不读取分割标签</footer>
+</main>
+</html>

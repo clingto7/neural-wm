@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural WM · 交互实验台</title>
+<link rel="stylesheet" href="/lab.css">
+<header><div class="brand"><i></i> Neural WM <span> / </span> 交互实验台</div><small id="status">正在加载场景</small></header>
+<main>
+<section>
+<div class="intro"><div><p>05E　 /　客厅实验</p><h1>同一张桌子，四次观测</h1></div><div class="group" id="views"></div></div>
+<div class="stage"><canvas width="960" height="564" aria-label="拖动球体，松手释放"></canvas><div id="badge"></div><div id="hud"></div></div>
+<div class="play"><button id="run">▶　开始</button><button id="reset">↺　重置</button><button id="speed">1×</button><span id="clock">0.00 s</span><button id="kick">向右施加冲量　→</button></div>
+<div class="readout"><div>球心高度<strong id="height">—</strong></div><div>线速度<strong id="velocity">—</strong></div><div>接触阻尼<strong id="b">—</strong></div><div>摩擦系数<strong id="mu">—</strong></div></div>
+</section>
+<aside>
+<h2>选择动作</h2><div id="actions"></div>
+<div class="line"></div>
+<h2>桌面观测 <small id="step"></small></h2>
+<div id="maps"></div>
+<p class="hint" id="detail"></p>
+<div class="line"></div>
+<h2>球体校准</h2>
+<label>物性 <input id="physics" type="checkbox" checked></label>
+<label>外观 <input id="appearance" type="checkbox" checked></label>
+<p class="hint" id="note">外观可独立切换。改变物性或观测会重置动作。</p>
+</aside>
+</main>
+<footer><span>拖动球可横移并释放，俯视时可调整纵深。空格播放或暂停，R 重置。</span><span>MuJoCo　·　960 Hz　 /　静态机位 + 动态高斯</span></footer>
+<script src="/lab.js"></script>
+</html>

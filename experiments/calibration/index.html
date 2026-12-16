@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural WM · 反弹校准实验台</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/app.js"></script>
+<header><b>◍　NEURAL WM</b><nav>01 弹球　<a href="/slide">02 滑块</a>　<a href="/vision">03 视觉</a>　<a href="/gradients">04 梯度 →</a></nav></header>
+<main>
+  <h1>反弹校准实验台</h1>
+  <p id="guide" role="status">正在连接本地物理引擎…</p>
+  <fieldset disabled>
+    <div class="workspace">
+      <section>
+        <div class="labels"><b class="blue">●　参考世界</b><b>●　估计世界</b></div>
+        <canvas id="scene" aria-label="同一高度释放的两个球，左侧为参考轨迹，右侧为估计轨迹"></canvas>
+        <div class="bar">
+          <button id="play">▶ 播放</button><button id="reset">重置运动</button>
+          <input id="time" type="range" min="0" value="0" aria-label="回放时间">
+          <output id="clock"></output>
+        </div>
+      </section>
+      <aside>
+        <div class="row"><label for="height">释放高度</label><output id="meters"></output></div>
+        <input id="height" type="range" min="0.5" max="3.5" step="0.05" value="2">
+        <div id="presets"></div>
+        <small id="kind"></small>
+        <hr>
+        <div class="row">估计恢复系数 <strong id="belief"></strong></div>
+        <div class="row">高度 RMSE <strong id="error"></strong></div>
+        <small id="before"></small>
+        <button id="fit">用 2.00 m 演示校准</button>
+        <button id="clear">清空校准</button>
+      </aside>
+    </div>
+    <section class="plot">
+      <div class="row">球底高度 / m <small><span class="blue">━ 参考</span>　<b>━ 估计</b>　┄ 默认</small></div>
+      <canvas id="chart" aria-label="参考、估计和默认的高度时间曲线"></canvas>
+    </section>
+  </fieldset>
+  <footer>PyBullet · 240 Hz　/　3 s　/　同求解器 · 三维状态监督　/　误差按整段轨迹计算</footer>
+</main>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural WM · 可微物性校准</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/gradients.css">
+<script defer src="/gradients.js"></script>
+<header><b>◍　NEURAL WM</b><nav><a href="/">01 弹球</a>　<a href="/slide">02 滑块</a>　<a href="/vision">03 视觉</a>　04 梯度　<a href="http://127.0.0.1:8766/">04C 月面</a>　<a href="http://127.0.0.1:8768/">视频校准</a></nav></header>
+<main>
+<h1>可微物性校准</h1>
+<p id="status" role="status">正在加载 PyTorch…</p>
+<fieldset disabled>
+  <div id="options">
+    <label>场景<select id="scene"><option value="ball">弹球</option><option value="block">滑块 A + B</option></select></label>
+    <label>参考动力学<select id="source"><option value="analytic">相同解析模型</option><option value="bullet">PyBullet</option></select></label>
+    <label>校准损失<select id="method"><option value="state">4A · 位置 MSE</option><option value="rgb" selected>4B · RGB MSE</option><option value="moment">4B · 亮度质心</option></select></label>
+    <label>初始参数<select id="index"><option value="0">默认</option><option value="1">起点二</option><option value="2">起点三</option></select></label>
+    <label>留出动作<select id="test"><option value="0">测试 1</option><option value="1">测试 2</option><option value="2">测试 3</option></select></label>
+  </div>
+  <section>
+    <div class="row"><b id="step"></b><output id="parameter"></output></div>
+    <div class="pair">
+      <div>校准损失 · log₁₀ <canvas id="loss"></canvas></div>
+      <div>留出轨迹 / m　<span class="blue">━ 参考</span>　<b>━ 当前步</b><canvas id="trace"></canvas></div>
+    </div>
+    <div class="row"><button id="play">▶ 迭代</button><input id="iteration" type="range" min="0" max="160" aria-label="优化步"><button id="best">最低损失</button></div>
+    <small id="gradient"></small>
+  </section>
+  <div class="pair">
+    <section>
+      <div class="row">留出动作 · 软投影 <small id="action"></small></div>
+      <div id="clips"><figure>参考<canvas id="ref"></canvas></figure><figure>初始<canvas id="start"></canvas></figure><figure>最佳步<canvas id="final"></canvas></figure></div>
+      <div class="row"><button id="replay">▶ 回放</button><input id="time" type="range" min="0" value="0" aria-label="回放时间"><output id="clock"></output></div>
+    </section>
+    <section>
+      <div class="row">留出位置 RMSE <small>单位 cm ↓</small></div>
+      <div class="scroll"><table>
+        <thead><tr><th>方法</th><th>参数</th><th>当前动作</th><th>三项平均</th></tr></thead>
+        <tbody id="results"></tbody>
+      </table></div>
+      <small id="check"></small>
+    </section>
+  </div>
+</fieldset>
+<footer>PyTorch · float64　/　Adam 160 步 · 按校准损失选步　/　固定相机、无遮挡，PyBullet 只生成参考轨迹</footer>
+</main>
+</html>
