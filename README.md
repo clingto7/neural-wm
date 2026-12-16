@@ -1,13 +1,22 @@
 # Neural WM
 
-研究目标是从场景观测初始化显式三维状态，在无 coding agent 的条件下预测交互后的运动。近期问题是给定几何、初态和物性，局部图网络能否在未见场景中预测刚体碰撞后的平移与转动。
+研究问题：对同一个可交互的三维世界，依次提供几段已知干预下的观测，能否让模型更准确地预测**没演示过的交互**？目标是不需要 Coding Agent 为每个场景编程。当前研究同一世界内的跨干预泛化，不要求一次前向重建陌生场景。
 
-第一阶段使用公开仿真轨迹监督刚体状态，保留确定性几何查询、动量更新和辛欧拉积分。后续设想包括多视角或单图初始化，以可微投影产生深度、实例掩码与光流，再用真实视频误差校准场景物性；EdenLive 可作为下游视频细化候选。当前验证聚焦于动力学输入和接触图。
+## 当前主线：增量校准与可微物性辨识
+
+[启动校准实验台](experiments/calibration/README.md)：弹球演示单物性反演，滑块比较互补观测与重复观测。视觉实验可切换引擎掩码、全帧 RGB、亮度和像素错位。梯度实验用 PyTorch 分别验证轨迹与软投影监督，对照相同动力学和 PyBullet 参考轨迹。尚未使用实拍视频。
+
+显式求解器推进刚体状态。校准器根据预测与观测的差异更新物性估计。每次演示可以重置位姿与速度，但保留对同一世界的认识。先从两个隔离的 PyBullet 世界开始：用一个高度的落球观测校准球与地面的反弹响应，换高度测试。再逐步引入滑动、推动和多体碰撞。
+
+先用三维轨迹检查辨识能力，再只给投影观测。校准可以离线，校准后的世界要能实时操作。高斯渲染和视频细化不是首个实验的前提。
 
 - [术语](GLOSSARY.md)
-- [刚体接触响应设计](docs/adr/0001-rigid-dynamics.md)
-- [第一次公开轨迹核验与复现](experiments/contact-audit/README.md)
+- [当前决策、实验边界与验收标准](docs/adr/0003-incremental-world-calibration.md)
 - [协作与任务跟踪](AGENTS.md)
+
+## 历史实验：直接学习接触冲量
+
+[刚体接触响应设计](docs/adr/0001-rigid-dynamics.md) · [编号置换等价性](docs/adr/0002-contact-edge-order.md) · [第一次公开轨迹核验与复现](experiments/contact-audit/README.md)
 
 首轮动力学实验已完成。可直接观看[未见场景的同步三路回放](experiments/dynamics/results/replay.mp4)，或按[推演命令与评估结果](experiments/dynamics/README.md)从相同初态重跑。仓库随附[公开数据子集](experiments/data/README.md)、[训练权重与验证记录](experiments/dynamics/TRAINING.md)和[解析受控用例](experiments/dynamics/CONTROLS.md)。
 
