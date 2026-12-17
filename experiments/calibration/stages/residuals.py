@@ -7,7 +7,6 @@ import torch
 from adaptive import gs, START, FRAMES, solver
 
 
-@torch.no_grad()
 def render(x, binding, cam, q):
     from gsplat import rasterization
     xyz,quat,scale,opacity,rgb = gs.fields(x)
