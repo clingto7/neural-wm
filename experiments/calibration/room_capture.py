@@ -105,6 +105,11 @@ def generate(name,gap,eye):
         s.frame_set(frame)
         if not spin or frame>=3:
             trace.append(list(ball.matrix_world.translation) + (list(ball.matrix_world.to_quaternion()) if spin else []))
+    if '--stage-grid' in sys.argv:
+        with (out/(name+'.json')).open('x') as file:
+            json.dump(trace,file)
+        print(name,trace[-1][:3],flush=True)
+        return
     if '--trace' in sys.argv:
         print(name,trace[:2],trace[12],trace[-1])
         return
@@ -121,6 +126,14 @@ out.mkdir(parents=True,exist_ok=True)
 cases = CASES
 if '--spin' in sys.argv:
     from spin_cases import SHOTS
+    if '--stage-grid' in sys.argv:
+        from stages.actions import ACTIONS
+        # The three original actions are parity checks, excluded from the grid.
+        home = SHOTS['train'][2]
+        SHOTS.clear()
+        SHOTS.update({k:(h,v,home) for k,(h,v) in ACTIONS.items()})
+        SHOTS.update(verify_train=(.44,.67,home),verify_slow=(.285,.48,home),
+                     verify_roll=(0.,.56,home))
     cases = {k:(h,v) for k,(h,_,v) in SHOTS.items()}
 for case,(height,view) in cases.items():
     generate(case,height,view)
