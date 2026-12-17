@@ -10,16 +10,19 @@ START = np.array([-.35, 0., 1.05])
 DEFAULT = np.array([.30, 8.7])
 
 
-def solver():
-    model = mj.MjModel.from_xml_string("""
+def native_model(mass=DEFAULT[0]):
+    return mj.MjModel.from_xml_string(f"""
     <mujoco>
     <option timestep="0.0010416666666666667" cone="elliptic"/>
     <default><geom friction=".15 .001 .001" solref="-50000 -38"/></default>
     <worldbody>
       <geom type="plane" size="0 0 .01"/>
-      <body pos="-.35 0 1.05"><freejoint/><geom type="sphere" size=".12" mass=".30"/></body>
+      <body pos="-.35 0 1.05"><freejoint/><geom type="sphere" size=".12" mass="{float(mass)}"/></body>
     </worldbody></mujoco>""")
-    base = mjx.put_model(model)
+
+
+def solver():
+    base = mjx.put_model(native_model())
     init = mjx.make_data(base)
 
     def simulate(params, vec, impulse):
