@@ -127,7 +127,10 @@ cases = CASES
 if '--spin' in sys.argv:
     from spin_cases import SHOTS
     if '--stage-grid' in sys.argv:
-        from stages.actions import ACTIONS
+        if '--credit' in sys.argv:
+            from credit.actions import ACTIONS
+        else:
+            from stages.actions import ACTIONS
         # The three original actions are parity checks, excluded from the grid.
         home = SHOTS['train'][2]
         SHOTS.clear()
