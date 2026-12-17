@@ -367,3 +367,7 @@ python -B -m unittest test_surfaces
 python verify.py "$F/world-g" "$F/aligned" "$F/support"
 python compare.py "$F/world-g"
 ```
+
+## 6A / 6B · 直接优化世界参数
+
+[direct](direct/README.md) 在本机用 MJX 和 CPU 可微高斯渲染验证已知归属下的跨动作校准，再单独测量匿名高斯运动优化中的背景误动与换视角误差。保留 [one_ball](one_ball/README.md) 作为参考环境，[motion_b](motion_b/README.md) 和 [motion_learn](motion_learn/README.md) 作为运动证据与归属对照。6B 的自由运动尚未转换为可执行实体。
