@@ -90,3 +90,35 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 "$P" -Bu score_coverage.py "$F"
 python3 -B plot_adaptive.py "$F"
 ```
+
+## 6G · 低覆盖区的物理梯度和首次接触
+
+继续使用 6F 的 motion-b-v1、同一份 6D 三视角重建（校验 SHA-256）、已知运动组与球形碰撞代理。五种条件沿用 6F，去掉 registered。所有参数估计只用校准动作（球心沿 x 施加 0.22 N·s）、机位 0 第 0–13 帧和三张静态图。训练帧率 30 Hz，仿真 960 Hz。参考位姿、物性和接触事件均不进入校准。
+
+- [routing.py](routing.py) 从质量 0.30 kg、重力大小 8.7 m/s² 开始。P 冻结高斯，J 联合优化。每次重新初始化 Adam，固定运行 64 步。full 使用原 RGB 均方误差。mask 只保留当前预测全场景 alpha ≥ 0.5 的像素，掩码不求导，分母仍为全图。fill 在预乘 RGB 上加 (1 − alpha) 乘逐像素逐通道的训练视频时间中位数，梯度经过 alpha。该近似依赖固定相机和背景可见性，不生成额外高斯。P 比较全部三项，J 比较 full 和 fill。J 的视觉梯度始终来自原 RGB 和轮换的静态图。
+- 以更新前步数 0、8、16、32、48、63 拆分 full。按全图分母独立反传低覆盖和其余像素，经 MJX 位姿雅可比投影到 Adam 使用的两个坐标（每单位 0.1 kg、2 m/s²）。记录平方误差份额、梯度范数比和有符号投影 g_low·g_full/‖g_full‖²。后者可以为负或超过 1。不同于 6F 的固定参考位姿掩膜。记录每步实际参数，离线重算 Adam 更新。
+- [contact_scan.py](contact_scan.py) 是单独的训练动作诊断。固定初始重建和 6D clean 的第 32 步 P 质量，以对应重力为中心 ±0.1 m/s²，每 0.0005 取一点。用原生 MuJoCo 展开并与 MJX 抽样核对，记录每个积分步直接报告的接触。比较第 14、18、22、26、30 帧平均 RGB MSE 的相邻绝对变化，并用间隔两点的网格复核。不用于选择参数。
+- [tick_check.py](tick_check.py) 在四种积分频率下比较相邻预测球心，保持仿真秒数、帧号和动作固定。以 960 Hz 的 MJX 球心对重力的局部导数和向前有限差分的内积符号检验方向，分别拼接第 0–13 帧与上述五帧。窗口重叠。另对 25 条实际优化轨迹逐步计算质量和重力联合变化的一阶位移，与更新前后重放的位移做内积。每步用原生 MuJoCo 核对位姿并直接读取估计世界的首次触地时刻。该检验不等于 RGB 损失梯度检验。
+- [score_routing.py](score_routing.py) 固定第 32、64 步和最后 16 步物理参数均值，再生成种子 6701 的 24 对留出干预。水平方向均匀，水平速率 0.35–0.98 m/s，竖直分量 −1 至 1 m/s。每对分别设初速度与给等效冲量。仅离线生成配对及参考轨迹时使用真值。在 960 和 1920 Hz 分别以相同频率生成参考和预测。960 Hz 参考逐条核对原始房间，预测逐组抽查第一对 MJX。以参考世界第一次检测到接触的零基积分步 t 分段，经过不超过 t 次积分的帧为撞前，其余帧为撞后。每条轨迹独立计算 0–30 帧三维位置 RMSE（cm），动作和条件等权。全部动作共享同一房间，不视作独立世界。
+
+### 复现 6G
+
+radar 沿用 6F 环境变量和工作目录。首次使用空输出目录，重复执行将跳过已完成的 64 步轨迹。
+
+```sh
+OUT="$R/6g-replay"
+nice -n 15 taskset -c 0-5 python -Bu routing.py "$R/6d" "$OUT"
+nice -n 15 taskset -c 0-5 python -Bu contact_scan.py "$R/6d" "$OUT"
+```
+
+将 JSON 输出复制到本机 G 后，从仓库根目录执行。
+
+```sh
+cd experiments/calibration/stages
+G="$HOME/Documents/tmp/wm6g-radar"
+P="$HOME/Documents/tmp/wm4c/mj/bin/python"
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+"$P" -Bu tick_check.py "$HOME/Documents/tmp/wm6-gsplat/room" "$G"
+"$P" -Bu score_routing.py "$G" "$HOME/Documents/tmp/wm6-radar/cuda" "$HOME/Documents/tmp/wm6f-radar"
+python3 -B plot_contact.py "$G"
+```
