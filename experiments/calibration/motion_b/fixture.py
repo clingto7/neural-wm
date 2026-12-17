@@ -11,7 +11,6 @@ from seed import seed
 
 def generate(root):
     root.mkdir(exist_ok=False, parents=True)
-    views = list(map(View, EYES))
     # Controls change only the reference scene. Equal-radius lobes form one
     # asymmetric rigid solid. Its spin and all control paths are prescribed.
     t = np.arange(N)/FPS
@@ -35,6 +34,12 @@ def generate(root):
     for name, (_, kind, vec) in ACTIONS.items():
         path, contacts[name] = rollout(kind, vec)
         cases[name] = [[path]]
+    render_cases(root, cases, contacts)
+
+
+def render_cases(root, cases, contacts):
+    views = list(map(View, EYES))
+    t = np.arange(N)/FPS
     for name, bodies in cases.items():
         folder = root/name
         folder.mkdir()
