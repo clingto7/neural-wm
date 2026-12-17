@@ -371,3 +371,7 @@ python compare.py "$F/world-g"
 ## 6A / 6B · 直接优化世界参数
 
 [direct](direct/README.md) 在本机用 MJX 和 CPU 可微高斯渲染验证已知归属下的跨动作校准，再单独测量匿名高斯运动优化中的背景误动与换视角误差。保留 [one_ball](one_ball/README.md) 作为参考环境，[motion_b](motion_b/README.md) 和 [motion_learn](motion_learn/README.md) 作为运动证据与归属对照。6B 的自由运动尚未转换为可执行实体。
+
+## 6C · 运动关系与实体候选
+
+[relations](relations/README.md) 比较全局运动槽、空间连通性与可重算的近邻运动关系。冻结分组后用相同的刚体运动模型检验，另测首帧外观校准、分辨率和贴地滑动。运动组仍是物理实体候选。
