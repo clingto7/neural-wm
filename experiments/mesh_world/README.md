@@ -64,6 +64,7 @@ for g in A1 A2 B1 B2; do "$P" -Bu matrix.py fit "$D" "$g" --backend cuda; done
 
 ```sh
 for g in A1 A2 B1 B2; do "$P" -Bu matrix.py score "$D" "$g" --backend cuda; done
+"$P" -Bu replay.py "$D" --group B2
 "$P" -Bu video.py "$D"
 "$P" -Bu verify.py "$D"
 ```
