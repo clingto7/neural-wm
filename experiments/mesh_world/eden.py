@@ -41,7 +41,7 @@ class CpuText(Wan22DiffusersAdapter):
         return vectors.to(device=self.device, dtype=self.dtype)
 
 
-def main(root, check):
+def main(root, check, weights):
     root = root.resolve()
     folder = root / "video"
     config = load_config(
@@ -49,7 +49,8 @@ def main(root, check):
     )
     MODEL_ADAPTERS.register("mesh_cpu_text", CpuText)
     config["model"].update(
-        adapter="mesh_cpu_text", pretrained_dir=str(root / "models/eden")
+        adapter="mesh_cpu_text",
+        pretrained_dir=str((weights or root / "models/eden").resolve()),
     )
     params = config["data"]["dataset"]["params"]
     params.update(
@@ -77,5 +78,6 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("root", type=Path)
     p.add_argument("--check", action="store_true")
+    p.add_argument("--weights", type=Path)
     args = p.parse_args()
-    main(args.root, args.check)
+    main(args.root, args.check, args.weights)

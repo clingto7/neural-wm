@@ -22,8 +22,8 @@ def vertices(q, mesh):
 
 def serve(root, port):
     data = {}
-    for group in ("A1", "A2", "B1", "B2"):
-        for backend in ("cpu", "cuda"):
+    for group in ("B2", "B1", "A2", "A1"):
+        for backend in ("cuda", "cpu"):
             name = f"{group}-{backend}"
             path = root / f"{name}-scores.json"
             if path.exists():
