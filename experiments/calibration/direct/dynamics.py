@@ -21,18 +21,22 @@ def native_model(mass=DEFAULT[0]):
     </worldbody></mujoco>""")
 
 
+def scaled(base, mass, gravity):
+    scale = mass/DEFAULT[0]
+    return base.replace(opt=base.opt.replace(gravity=base.opt.gravity.at[2].set(-gravity)),
+                     body_mass=base.body_mass*scale, body_inertia=base.body_inertia*scale,
+                     body_subtreemass=base.body_subtreemass*scale,
+                     body_invweight0=base.body_invweight0/scale,
+                     dof_invweight0=base.dof_invweight0/scale, dof_M0=base.dof_M0*scale)
+
+
 def solver():
     base = mjx.put_model(native_model())
     init = mjx.make_data(base)
 
     def simulate(params, vec, impulse):
         mass, gravity = params
-        scale = mass/DEFAULT[0]
-        m = base.replace(opt=base.opt.replace(gravity=base.opt.gravity.at[2].set(-gravity)),
-                         body_mass=base.body_mass*scale, body_inertia=base.body_inertia*scale,
-                         body_subtreemass=base.body_subtreemass*scale,
-                         body_invweight0=base.body_invweight0/scale,
-                         dof_invweight0=base.dof_invweight0/scale, dof_M0=base.dof_M0*scale)
+        m = scaled(base, mass, gravity)
         vel = jnp.where(impulse, vec/mass, vec)
         start = init.replace(qvel=init.qvel.at[:3].set(vel))
 
