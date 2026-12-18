@@ -39,6 +39,10 @@ def verify(root, groups, backend):
             and b["faces"].min() >= 0
             and b["faces"].max() < len(vertices)
         )
+        faces = b["faces"]
+        edges = np.sort(np.stack((faces, np.roll(faces, 1, axis=1)), axis=-1), axis=-1)
+        _, counts = np.unique(edges.reshape(-1, 2), axis=0, return_counts=True)
+        assert np.all(counts == 2), "open or non-manifold raster mesh"
         np.testing.assert_allclose(np.ptp(vertices, axis=0), b["half"] * 2)
         np.testing.assert_allclose(b["center"][2] - b["floor"], b["half"][2])
     for g in groups:

@@ -114,6 +114,10 @@ def build(obs, masks, mesh):
     # Hunyuan GLB is Y-up. Box prior chooses the thinnest OBB axis as vertical.
     import trimesh
 
+    # GLB splits vertices at normal/UV seams. Antialias needs shared edge IDs.
+    mesh.merge_vertices(merge_norm=True, merge_tex=True)
+    if not mesh.is_watertight or not mesh.is_winding_consistent:
+        raise ValueError("expected a closed, consistently wound box mesh")
     transform, _ = trimesh.bounds.oriented_bounds(mesh)
     mesh.apply_transform(transform)
     mesh.vertices = np.asarray(mesh.vertices)[:, [2, 1, 0]] * [-1, 1, 1]
