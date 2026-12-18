@@ -12,7 +12,7 @@ output{font-variant-numeric:tabular-nums}label{white-space:nowrap}strong{color:#
 </style>
 <small>NEURAL WM　 /　 MESH WORLD　 /　 滑动校准</small>
 <h1>同一次滑动，三种预测条件</h1>
-<p>用一次沿 X 轴的 0.95 m/s 滑动校准摩擦。改变初速度和方向，比较冻结参数后的运动。拖动画面旋转视角。</p>
+<p>用一次沿 X 轴的 0.95 m/s 滑动校准摩擦。改变初速度和方向，比较冻结参数后的运动。拖动画面旋转视角，按住 Shift 拖动可指定水平初速度。</p>
 <form id="controls">
 <label>实验 <select name="group"><!--groups--></select></label>
 <label>参考 μ <select name="mu"><option>0.18</option><option>0.32</option></select></label>
@@ -24,7 +24,7 @@ output{font-variant-numeric:tabular-nums}label{white-space:nowrap}strong{color:#
 </form>
 <p>A 为已知几何，B 为重建几何。1 用直接标签，2 用 SAM。<label><input id="obb" type="checkbox">显示碰撞盒</label></p>
 <main></main>
-<footer><button id="play">重播</button><input id="frame" type="range" min="0" max="30" value="0"><output id="time"></output></footer>
+<footer><button id="play">重播</button><button id="reset">重置</button><input id="frame" type="range" min="0" max="30" value="0"><output id="time"></output></footer>
 <p id="info"></p>
 <p>网格间距 10 cm。三列均为刚体几何投影，误差为当前帧三维质心距离。校准使用 Blender 实例掩码与 MJX 棱锥接触，椭圆回放只用于诊断。</p>
 <p id="fit"></p>
@@ -82,9 +82,9 @@ async function run(e){
   const res=await fetch('/trial?'+p);if(!res.ok)throw Error()
   rows=await res.json();play()
   const z=rows[2]
-  $('#fit').textContent='四个留出动作平均 RMSE　'+z.cm.toFixed(2)+' cm　·　优化器状态　'+z.status
+  $('#fit').textContent='棱锥接触 · 四个留出动作平均 RMSE　'+z.cm.toFixed(2)+' cm　·　优化器状态　'+z.status
   $('#trace').textContent=z.history.map(([m,l],i)=>[i+1,m.toFixed(6),l.toFixed(6)].join('    ')).join('\n')
-  $('#info').textContent='本次回放　'+p.get('speed')+' m/s　'+p.get('angle')+'°　'+p.get('cone')
+  $('#info').textContent='本次回放　'+p.get('group')+'　'+p.get('speed')+' m/s　'+p.get('angle')+'°　'+p.get('cone')
  }catch{$('#info').textContent='推演失败，请检查本地服务'}finally{form.querySelector('button').disabled=false}
 }
 $('#obb').onchange=draw
@@ -97,9 +97,23 @@ for(const [file,title] of [['observed','训练观测与 SAM 掩码'],['proxy','�
 form.onsubmit=run
 for(const x of form.querySelectorAll('input')){x.oninput=()=>x.nextElementSibling.value=x.value;x.oninput()}
 slider.oninput=()=>{cancelAnimationFrame(raf);draw()};$('#play').onclick=play
+$('#reset').onclick=()=>{cancelAnimationFrame(raf);slider.value=0;az=-.48;el=.82;draw()}
 for(const c of document.querySelectorAll('canvas')){
- c.onpointerdown=e=>c.setPointerCapture(e.pointerId)
- c.onpointermove=e=>{if(c.hasPointerCapture(e.pointerId)){az+=e.movementX*.01;el=Math.max(.15,Math.min(1.55,el+e.movementY*.01));draw()}}
+ let anchor
+ c.onpointerdown=e=>{
+  c.setPointerCapture(e.pointerId)
+  anchor=e.shiftKey?[e.clientX,e.clientY]:null
+ }
+ c.onpointerup=e=>{
+  if(!anchor || form.querySelector('button').disabled)return
+  const dx=e.clientX-anchor[0],dy=(anchor[1]-e.clientY)/Math.sin(el)
+  anchor=null
+  form.elements.speed.value=Math.min(1.2,Math.hypot(dx,dy)*2/c.clientWidth)
+  form.elements.angle.value=((Math.atan2(dy,dx)-az)*180/Math.PI+720)%360
+  for(const x of form.querySelectorAll('input'))x.oninput()
+  run()
+ }
+ c.onpointermove=e=>{if(!anchor && c.hasPointerCapture(e.pointerId)){az+=e.movementX*.01;el=Math.max(.15,Math.min(1.55,el+e.movementY*.01));draw()}}
 }
 run()
 </script></html>

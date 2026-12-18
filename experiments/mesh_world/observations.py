@@ -17,6 +17,7 @@ def export(source, output):
         np.testing.assert_array_equal(c["depth"], depth)
     k = np.array([[F, 0, W / 2], [0, F, H / 2], [0, 0, 1]])
     np.savez_compressed(output, rgb=rgb, depth=depth, k=k, eye=EYE, camera=CAM)
+    np.save(output.with_name("labels.npy"), np.stack([c["mask"] for c in clips]))
 
 
 if __name__ == "__main__":

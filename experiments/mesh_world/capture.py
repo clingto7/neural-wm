@@ -15,7 +15,7 @@ root = Path(sys.argv[-1])
 bpy.ops.wm.read_factory_settings(use_empty=True)
 s = bpy.context.scene
 s.render.engine = "CYCLES"
-s.cycles.samples = 4
+s.cycles.samples = 32
 s.cycles.use_denoising = False
 s.render.resolution_x, s.render.resolution_y = W, H
 s.render.resolution_percentage = 100
@@ -30,13 +30,16 @@ s.camera = bpy.context.object
 s.camera.rotation_euler = Vector(TARGET - EYE).to_track_quat("-Z", "Y").to_euler()
 s.camera.data.lens = F * s.camera.data.sensor_width / W
 bpy.ops.object.light_add(type="AREA", location=(-0.45, -0.35, 1.8))
-bpy.context.object.data.energy = 45
+bpy.context.object.data.energy = 16
 bpy.context.object.data.size = 1.2
 
 
 def material(name, color):
     mat = bpy.data.materials.new(name)
-    mat.diffuse_color = (*color, 1)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (*color, 1)
+    bsdf.inputs["Roughness"].default_value = 0.83
     return mat
 
 
@@ -79,5 +82,7 @@ for mu in MATERIALS:
         rgb = np.stack([channel(".Combined." + c) for c in "RGB"], axis=-1)
         frames.append(np.uint8(255 * np.clip(rgb, 0, 1) ** (1 / 2.2)))
     assert np.min(np.sum(masks, axis=(1, 2))) > 100
+    if np.mean(np.ptp(frames[0][masks[0]], axis=-1)) < 25:
+        raise ValueError("Cycles did not render the colored material")
     np.savez_compressed(root / f"capture-{mu}.npz", rgb=frames, mask=masks, depth=depth)
 path.unlink()
