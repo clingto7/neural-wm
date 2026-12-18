@@ -10,10 +10,11 @@ button{cursor:pointer;background:#155a53;color:white;padding:10px 22px}main{disp
 article{background:white;border:1px solid #dadfd8;border-radius:10px;overflow:hidden}h3,aside{margin:16px;font-variant-numeric:tabular-nums}canvas{width:100%;display:block;cursor:grab;touch-action:none;background:#eef0e9}#frame{flex:1}
 output{font-variant-numeric:tabular-nums}label{white-space:nowrap}strong{color:#ae4d23}
 </style>
-<small>NEURAL WM　 /　 MESH WORLD　 /　 A1</small>
+<small>NEURAL WM　 /　 MESH WORLD　 /　 滑动校准</small>
 <h1>同一次滑动，三种预测条件</h1>
 <p>用一次沿 X 轴的 0.95 m/s 滑动校准摩擦。改变初速度和方向，比较冻结参数后的运动。拖动画面旋转视角。</p>
 <form id="controls">
+<label>实验 <select name="group"><!--groups--></select></label>
 <label>参考 μ <select name="mu"><option>0.18</option><option>0.32</option></select></label>
 <label>初始 μ <select name="start"><option>0.11</option><option>0.42</option></select></label>
 <label>速度 <input name="speed" type="range" min="0" max="1.2" step=".01" value=".82"><output></output> m/s</label>
@@ -21,10 +22,14 @@ output{font-variant-numeric:tabular-nums}label{white-space:nowrap}strong{color:#
 <label>MJX 回放 <select name="cone"><option value="pyramidal">棱锥</option><option value="elliptic">椭圆</option></select></label>
 <button>施加初速度</button>
 </form>
+<p>A 为已知几何，B 为重建几何。1 用直接标签，2 用 SAM。<label><input id="obb" type="checkbox">显示碰撞盒</label></p>
 <main></main>
 <footer><button id="play">重播</button><input id="frame" type="range" min="0" max="30" value="0"><output id="time"></output></footer>
 <p id="info"></p>
-<p>网格间距 10 cm。三列均为刚体几何投影，误差为当前帧三维质心距离。校准使用 Blender 实例掩码与 MJX 棱锥接触，椭圆回放只用于诊断。当前版本使用已知几何。</p>
+<p>网格间距 10 cm。三列均为刚体几何投影，误差为当前帧三维质心距离。校准使用 Blender 实例掩码与 MJX 棱锥接触，椭圆回放只用于诊断。</p>
+<p id="fit"></p>
+<details><summary>查看联合优化的试探参数与损失</summary><pre id="trace"></pre></details>
+<section style="display:flex;flex-wrap:wrap;gap:12px;margin:24px 0"></section>
 <script>
 const $=s=>document.querySelector(s), form=$('form'), slider=$('#frame')
 const cards=['参考 · PyBullet','校准前 · MJX','校准后 · MJX'].map(title=>{
@@ -37,7 +42,7 @@ function draw(){
  if(!rows)return
  const i=+slider.value
  $('#time').textContent=(i/30).toFixed(2)+' s'
- rows.forEach(({mesh,mu,err},k)=>{
+ rows.forEach(({mesh,mu,err,visual,faces:tri},k)=>{
   const ctx=cards[k].querySelector('canvas').getContext('2d')
   ctx.clearRect(0,0,760,570)
   const proj=([x,y,z])=>[380+480*(x*Math.cos(az)-y*Math.sin(az)),285-480*((x*Math.sin(az)+y*Math.cos(az))*Math.sin(el)+z*Math.cos(el))]
@@ -54,7 +59,13 @@ function draw(){
   line(mesh.slice(0,i+1).map(v=>v[0].map((x,j)=>(x+v[7][j])/2)),'#cc6927',5)
   const depth=([x,y,z])=>-(x*Math.sin(az)+y*Math.cos(az))*Math.cos(el)+z*Math.sin(el)
   const faces=[[0,2,6,4],[0,1,3,2],[4,5,7,6],[0,1,5,4],[2,3,7,6],[1,3,7,5]]
-  faces.map((f,j)=>({p:f.map(n=>b[n]),j})).sort((a,b)=>depth(a.p[0])+depth(a.p[2])-depth(b.p[0])-depth(b.p[2])).forEach(({p,j})=>line(p,'#284541',2,j===5?'#ed9652':j<3?'#1e7973':'#275960'))
+  if(visual && !$('#obb').checked){
+   const points=visual[i]
+   tri.map(f=>f.map(n=>points[n])).sort((a,b)=>a.reduce((s,v)=>s+depth(v),0)-b.reduce((s,v)=>s+depth(v),0)).forEach(p=>{
+    const col=p.reduce((s,v)=>s+v[2],0)/3>mesh[i][7][2]*.8?'#ed9652':'#27746d'
+    line(p,col,1.3,col)
+   })
+  }else faces.map((f,j)=>({p:f.map(n=>b[n]),j})).sort((a,b)=>depth(a.p[0])+depth(a.p[2])-depth(b.p[0])-depth(b.p[2])).forEach(({p,j})=>line(p,'#284541',2,j===5?'#ed9652':j<3?'#1e7973':'#275960'))
   cards[k].querySelector('aside').textContent='μ '+mu.toFixed(4)+'　·　误差 '+err[i].toFixed(2)+' cm'
  })
 }
@@ -70,8 +81,18 @@ async function run(e){
  try{
   const res=await fetch('/trial?'+p);if(!res.ok)throw Error()
   rows=await res.json();play()
+  const z=rows[2]
+  $('#fit').textContent='四个留出动作平均 RMSE　'+z.cm.toFixed(2)+' cm　·　优化器状态　'+z.status
+  $('#trace').textContent=z.history.map(([m,l],i)=>[i+1,m.toFixed(6),l.toFixed(6)].join('    ')).join('\n')
   $('#info').textContent='本次回放　'+p.get('speed')+' m/s　'+p.get('angle')+'°　'+p.get('cone')
  }catch{$('#info').textContent='推演失败，请检查本地服务'}finally{form.querySelector('button').disabled=false}
+}
+$('#obb').onchange=draw
+for(const [file,title] of [['observed','训练观测与 SAM 掩码'],['proxy','固定示例 · 代理画面'],['eden','固定示例 · EdenLive']]){
+ const a=document.createElement('article')
+ a.innerHTML='<h3>'+title+'</h3><video controls muted loop style="width:100%;display:block" src="/'+file+'.mp4"></video>'
+ a.querySelector('video').onerror=()=>a.remove()
+ $('section').append(a);a.style.flex='1 1 300px'
 }
 form.onsubmit=run
 for(const x of form.querySelectorAll('input')){x.oninput=()=>x.nextElementSibling.value=x.value;x.oninput()}

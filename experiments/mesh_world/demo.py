@@ -1,7 +1,8 @@
-"""Loopback A1 comparison tool. Recompute new actions with frozen parameters."""
+"""Loopback comparison of frozen fits, proxy geometry and observed masks."""
 
 import json
 import sys
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -10,75 +11,108 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from fit import CORNERS
-from world import ACTIONS, INITIAL, MATERIALS, bullet, simulator
+from matrix import body, engine
+from world import ACTIONS, INITIAL, MATERIALS, bullet
 
 
-def vertices(q):
+def vertices(q, mesh):
     rot = Rotation.from_quat(q[:, [4, 5, 6, 3]]).as_matrix()
-    return (CORNERS @ rot.transpose(0, 2, 1) + q[:, None, :3]).round(6).tolist()
+    return (mesh @ rot.transpose(0, 2, 1) + q[:, None, :3]).round(6).tolist()
 
 
 def serve(root, port):
-    data = json.loads((root / "scores.json").read_text())
-    sims = {c: simulator(cone=c) for c in ("pyramidal", "elliptic")}
-    for sim in sims.values():
-        sim(0.25, ACTIONS["train"])
+    data = {}
+    for group in ("A1", "A2", "B1", "B2"):
+        for backend in ("cpu", "cuda"):
+            name = f"{group}-{backend}"
+            path = root / f"{name}-scores.json"
+            if path.exists():
+                data[name] = json.loads(path.read_text())["rows"]
+    if not data:
+        data["A1-cpu"] = [
+            g["rows"] for g in json.loads((root / "scores.json").read_text())
+        ]
+
+    @lru_cache(maxsize=4)
+    def sim(key, cone):
+        return engine(body(root, key), cone)
+
+    sim("A", "pyramidal")(0.25, ACTIONS["train"])
 
     def trial(args):
         mu, start, speed, theta = [
             float(args[k][0]) for k in ("mu", "start", "speed", "angle")
         ]
+        name = args.get("group", ["A1-cpu"])[0]
         if (
             mu not in MATERIALS
             or start not in INITIAL
             or not (0 <= speed <= 1.2 and 0 <= theta <= 360)
+            or args["cone"][0] not in ("pyramidal", "elliptic")
         ):
             raise ValueError()
-        sim = sims[args["cone"][0]]
-        group = next(g for g in data if g["reference"] == mu)
-        learned = next(
-            r["mu"]
-            for r in group["rows"]
+        model = sim(name[0], args["cone"][0])
+        b = body(root, name)
+        row = next(
+            r
+            for r in data[name][MATERIALS.index(mu)]
             if r["method"] == "joint" and r["start"] == start
         )
         t = np.deg2rad(theta)
         v = speed * np.array([np.cos(t), np.sin(t)])
-        q = [bullet(mu, v), sim(start, v), sim(learned, v)]
-        return json.dumps(
-            [
-                {
-                    "mu": m,
-                    "mesh": vertices(p),
-                    "err": (
-                        100 * np.linalg.norm(p[:, :3] - q[0][:, :3], axis=1)
-                    ).tolist(),
-                }
-                for m, p in zip([mu, start, learned], q)
-            ],
-            allow_nan=False,
-        ).encode()
+        q = [bullet(mu, v), model(start, v), model(row["mu"], v)]
+        rows = []
+        for i, (m, p) in enumerate(zip([mu, start, row["mu"]], q)):
+            result = {
+                "mu": m,
+                "mesh": vertices(p, CORNERS if not i else np.sign(CORNERS) * b["half"]),
+                "err": (100 * np.linalg.norm(p[:, :3] - q[0][:, :3], axis=1)).tolist(),
+            }
+            if i and name[0] == "B":
+                result.update(
+                    visual=vertices(p, b["local_vertices"]), faces=b["faces"].tolist()
+                )
+            rows.append(result)
+        rows[-1].update(
+            history=row.get("history", []), status=row["status"], cm=row["moving_cm"]
+        )
+        return json.dumps(rows, allow_nan=False).encode()
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             url = urlsplit(self.path)
             if url.path == "/":
-                body = Path(__file__).with_name("demo.html").read_bytes()
+                body_bytes = (
+                    Path(__file__)
+                    .with_name("demo.html")
+                    .read_text()
+                    .replace(
+                        "<!--groups-->", "".join(f"<option>{k}</option>" for k in data)
+                    )
+                    .encode()
+                )
                 mime = "text/html; charset=utf-8"
             elif url.path == "/trial":
                 try:
-                    body = trial(parse_qs(url.query))
+                    body_bytes = trial(parse_qs(url.query))
                 except (KeyError, ValueError):
                     self.send_error(400)
                     return
                 mime = "application/json"
+            elif (
+                url.path in ("/observed.mp4", "/proxy.mp4", "/eden.mp4")
+                and (root / url.path[1:]).is_file()
+            ):
+                body_bytes = (root / url.path[1:]).read_bytes()
+                mime = "video/mp4"
             else:
                 self.send_error(404)
                 return
             self.send_response(200)
             self.send_header("Content-Type", mime)
-            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Content-Length", str(len(body_bytes)))
             self.end_headers()
-            self.wfile.write(body)
+            self.wfile.write(body_bytes)
 
     HTTPServer(("127.0.0.1", port), Handler).serve_forever()
 
