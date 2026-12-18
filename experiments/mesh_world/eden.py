@@ -3,6 +3,7 @@
 import argparse
 import shutil
 from pathlib import Path
+from time import perf_counter
 
 import edenlive
 import torch
@@ -13,11 +14,27 @@ from edenlive.models import MODEL_ADAPTERS
 from edenlive.models.adapters.wan22_diffusers import Wan22DiffusersAdapter
 
 
+class TextPlaceholder(torch.nn.Identity):
+    """Expose the dtype/device Diffusers inspects during pipeline placement."""
+
+    def __init__(self, dtype):
+        super().__init__()
+        self.register_buffer("marker", torch.empty(0, dtype=dtype))
+
+    @property
+    def dtype(self):
+        return self.marker.dtype
+
+    @property
+    def device(self):
+        return self.marker.device
+
+
 class CpuText(Wan22DiffusersAdapter):
     def _assemble_pipeline(self, **kwargs):
         pipe = super()._assemble_pipeline(**kwargs)
         self.cpu_text = pipe.text_encoder.cpu().eval().requires_grad_(False)
-        pipe.text_encoder = torch.nn.Identity()
+        pipe.text_encoder = TextPlaceholder(self.cpu_text.dtype)
         pipe.vae.enable_tiling()
         return pipe
 
@@ -69,7 +86,15 @@ def main(root, check, weights):
     if check:
         return
     out = root / "generation"
+    start = perf_counter()
     run_offline_inference(config, output_dir=out)
+    torch.cuda.synchronize()
+    print(
+        "offline seconds",
+        perf_counter() - start,
+        "peak GPU GB",
+        torch.cuda.max_memory_allocated() / 1e9,
+    )
     video = out / "save/inference/base/slide.mp4"
     shutil.copyfile(video, root / "eden.mp4")
 
