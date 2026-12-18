@@ -11,6 +11,32 @@ from reconstruct import digest
 from world import ACTIONS, INITIAL, MATERIALS, H, N, W
 
 
+def orange_top(path, transform):
+    # Synthetic box only. Match the crop logged by RecordingManifestDataset.
+    raw = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-i",
+            str(path),
+            "-vf",
+            transform,
+            "-pix_fmt",
+            "rgb24",
+            "-f",
+            "rawvideo",
+            "-",
+        ]
+    )
+    rgb = np.frombuffer(raw, dtype=np.uint8).reshape(25, 384, 640, 3)
+    r, g, b = rgb.transpose(3, 0, 1, 2).astype(np.int16)
+    mask = (r - g > 35) & (g - b > 35) & (r > 90)
+    if not mask.any((1, 2)).all():
+        raise ValueError("orange top absent in at least one frame")
+    return np.stack([np.argwhere(frame).mean(0) for frame in mask])
+
+
 def verify(root, groups, backend):
     obs = np.load(root / "observations.npz")
     labels = np.load(root / "labels.npy")
@@ -104,6 +130,16 @@ def verify(root, groups, backend):
             ]
         )
         assert int(frames) == count
+    if (root / "eden.mp4").exists():
+        proxy = orange_top(root / "proxy.mp4", "crop=512:307:0:6:exact=1,scale=640:384")
+        generated = orange_top(root / "eden.mp4", "null")
+        delta = np.linalg.norm(generated - proxy, axis=1)
+        print(
+            "orange top centroid deviation px (mean, max, peak frame)",
+            delta.mean(),
+            delta.max(),
+            delta.argmax(),
+        )
     video = root / "video"
     src = json.loads((video / "source.json").read_text())
     assert src["fit"] == digest(root / f"{src['group']}-{src['backend']}-scores.json")
