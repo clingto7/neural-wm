@@ -15,12 +15,16 @@ Y, X = torch.meshgrid(torch.arange(H) + 0.5, torch.arange(W) + 0.5, indexing="ij
 GRID = torch.stack([X, Y], dim=-1).double()
 
 
-def project(q, vertices=CORNERS):
+def camera_space(q, vertices=CORNERS):
     v = q.new_tensor(vertices).expand(len(q), -1, -1)
     r = q[:, None, 4:].expand_as(v)
     t = 2 * torch.cross(r, v, dim=-1)
     xyz = v + q[:, None, 3:4] * t + torch.cross(r, t, dim=-1) + q[:, None, :3]
-    camera = (xyz - q.new_tensor(EYE)) @ q.new_tensor(CAM.T)
+    return (xyz - q.new_tensor(EYE)) @ q.new_tensor(CAM.T)
+
+
+def project(q, vertices=CORNERS):
+    camera = camera_space(q, vertices)
     return F * camera[..., :2] / camera[..., 2:] + q.new_tensor([W / 2, H / 2])
 
 
@@ -59,7 +63,11 @@ def analytic(mask, action, height=HALF[2]):
     )
 
 
-def objective(sim, mask, mode, render=silhouette):
+def box_mask(q):
+    return silhouette(project(q))
+
+
+def objective(sim, mask, mode, render=box_mask):
     if mask.shape != (N, H, W) or not torch.all(mask.sum((1, 2)) > 0):
         raise ValueError("expected one nonempty mask per frame")
     obs = centers(mask)
@@ -67,7 +75,7 @@ def objective(sim, mask, mode, render=silhouette):
     def evaluate(p):
         poses, jac = sim(float(p[0]), ACTIONS["train"], True)
         q = torch.tensor(poses, requires_grad=True)
-        pred = render(project(q))
+        pred = render(q)
         c = ((centers(pred) - obs) ** 2).sum(1).mean() / 400
         i = (pred * mask).sum((1, 2))
         m = 1 - (i / (pred.sum((1, 2)) + mask.sum((1, 2)) - i)).mean()
@@ -80,10 +88,17 @@ def objective(sim, mask, mode, render=silhouette):
     return evaluate
 
 
-def fit(sim, mask, mode, start, render=silhouette):
+def fit(sim, mask, mode, start, render=box_mask):
     f = objective(sim, mask, mode, render)
+    history = []
+
+    def record(p):
+        loss, g = f(p)
+        history.append([float(p[0]), loss])
+        return loss, g
+
     result = minimize(
-        f,
+        record,
         [start],
         jac=True,
         method="L-BFGS-B",
@@ -91,6 +106,7 @@ def fit(sim, mask, mode, start, render=silhouette):
         options={"maxiter": 20, "ftol": 1e-8},
     )
     return {
+        "history": history,
         "mu": float(result.x[0]),
         "loss": f(result.x)[0],
         "converged": bool(result.success),

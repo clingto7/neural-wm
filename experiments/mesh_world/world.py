@@ -53,7 +53,9 @@ def bullet(mu, action):
         p.disconnect(client)
 
 
-def simulator(half=HALF, start=START, yaw=0.0, cone="pyramidal", solver="Newton"):
+def simulator(
+    half=HALF, start=START, yaw=0.0, cone="pyramidal", solver="Newton", floor=0.0
+):
     import jax
     import jax.numpy as j
     import mujoco
@@ -66,7 +68,7 @@ def simulator(half=HALF, start=START, yaw=0.0, cone="pyramidal", solver="Newton"
 
     xml = f"""<mujoco><compiler angle="radian"/>
     <option timestep="{1 / HZ}" iterations="8" cone="{cone}" solver="{solver}"/>
-    <worldbody><geom name="floor" type="plane" size="2 2 .1"/>
+    <worldbody><geom name="floor" pos="0 0 {float(floor)}" type="plane" size="2 2 .1"/>
     <body pos="{vec(start)}" euler="0 0 {yaw}"><freejoint/>
     <geom name="box" type="box" size="{vec(half)}" mass="1"/></body></worldbody>
     <contact><pair geom1="floor" geom2="box" friction=".25 .25" condim="3"/></contact>

@@ -19,10 +19,10 @@ def stop(q):
     return int(moving[-1] + 1) if len(moving) else 0
 
 
-def score(q, ref):
+def score(q, ref, half=HALF, floor=0.0):
     err = np.linalg.norm(q[:, :3] - ref[:, :3], axis=1)
     rot = Rotation.from_quat(q[:, [4, 5, 6, 3]])
-    bottom = q[:, 2] - np.abs(rot.as_matrix()[:, 2]) @ HALF
+    bottom = q[:, 2] - floor - np.abs(rot.as_matrix()[:, 2]) @ half
     return {
         "cm": 100 * np.sqrt(np.mean(err**2)),
         "end_cm": 100 * err[-1],
@@ -30,7 +30,7 @@ def score(q, ref):
         if max(stop(q), stop(ref)) < len(q) - 1
         else None,
         "penetration_mm": 1000 * max(0.0, -bottom.min()),
-        "angle_deg": np.rad2deg(rot.magnitude()).max(),
+        "angle_deg": np.rad2deg((rot * rot[0].inv()).magnitude()).max(),
     }
 
 
