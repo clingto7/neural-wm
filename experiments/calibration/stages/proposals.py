@@ -20,7 +20,7 @@ def bounds(x,ids):
 
 
 @torch.no_grad()
-def propose(state,clip,t,paths):
+def propose(state,clip,t,paths,visible):
     from gsplat import rasterization
     video,(view,k) = clip
     x,q,s,o,c = gs.fields(state)
@@ -30,6 +30,16 @@ def propose(state,clip,t,paths):
         image,alpha,_ = rasterization(y,q,s,o,c,view,k,w,h,near_plane=.04,packed=False)
         return image[0]+(1-alpha[0])*backdrop
     zero = render(x)
+    energy = (video[list(CHECK)]-video[0]).square().sum((0,3))
+    def support(mask):
+        # Candidate's compositing weight at frame zero, including occluders.
+        color = mask[:,None].to(x.dtype)
+        weight = rasterization(x,q,s,o,color,view,k,w,h,near_plane=.04,packed=False)[0]
+        # Normalize by its isolated projection to penalize initially hidden splats.
+        isolated = rasterization(x[mask],q[mask],s[mask],o[mask],color[mask],
+                                 view,k,w,h,near_plane=.04,packed=False)[0]
+        numerator = (weight[0,:,:,0]*energy).sum()
+        return float(numerator/(isolated.sum()*energy.mean()).clamp_min(1e-12))
     def cost(v):
         return float(sum(((render(x+v*float(t[f]-t[0]))-zero)
                           -(video[f]-video[0])).square().sum() for f in CHECK))
@@ -42,18 +52,20 @@ def propose(state,clip,t,paths):
             velocities = a['velocity'][a['ids']]
         owners = np.zeros_like(groups)
         speed = torch.zeros_like(x)
-        gains = []
+        gains,ratios = [],[]
         for i in range(1,int(groups.max())+1):
             select = groups==i
             move = torch.zeros_like(x)
-            move[torch.as_tensor(select,device=x.device)] = x.new_tensor(velocities[select].mean(0))
+            mask = torch.as_tensor(select,device=x.device)
+            move[mask] = x.new_tensor(velocities[select].mean(0))
             gain = base-cost(move)
             gains.append(gain)
-            if gain>0:
+            ratios.append(support(mask) if visible else None)
+            if gain>0 and (not visible or ratios[-1]>1):
                 owners[select] = owners.max()+1
                 speed += move
         score = cost(speed) if owners.any() else base
-        result['trials'][key] = dict(gains=gains,score=score)
+        result['trials'][key] = dict(gains=gains,ratios=ratios,score=score)
         if score < result['score']:
             best = owners
             result.update(source=key,score=score)
@@ -61,7 +73,8 @@ def propose(state,clip,t,paths):
     return best,result
 
 
-def main(obs,root,out):
+def main(obs,root,out,mode='replay'):
+    assert mode in ('replay','visible')
     out.mkdir()
     manifest = {}
     for folder in sorted(root.iterdir()):
@@ -72,7 +85,7 @@ def main(obs,root,out):
             with np.load(video) as a:
                 t = a['t']
             paths = {k:folder/f'clip-{name}-{k}.npz' for k in ('raw','fill')}
-            ids,info = propose(state,gs.camera(video,'cuda'),t,paths)
+            ids,info = propose(state,gs.camera(video,'cuda'),t,paths,mode=='visible')
             info['asset'] = folder.name
             np.savez_compressed(out/f'{name}.npz',owners=ids)
             manifest[name] = info
@@ -81,4 +94,4 @@ def main(obs,root,out):
 
 
 if __name__=='__main__':
-    main(*map(Path,sys.argv[1:]))
+    main(*map(Path,sys.argv[1:4]),*sys.argv[4:])
