@@ -2,7 +2,7 @@
 import numpy as np
 from scipy.sparse import csr_matrix
 from scipy.sparse.csgraph import connected_components
-from motion import graph
+from neighborhood import graph
 
 MODES = ('slots2','slots4','geometry','links')
 
