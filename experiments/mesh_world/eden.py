@@ -62,9 +62,9 @@ def main(root, check):
     config["inference"].update(width=640, height=384, num_frames=25)
     dataset = RecordingManifestDataset(**params)
     item = dataset[0]
-    if item.metadata["input"]["num_frames"] != 25:
+    if item["metadata"]["input"]["num_frames"] != 25:
         raise ValueError("incomplete V2V input")
-    print(item.metadata["input"], flush=True)
+    print(item["metadata"]["input"], flush=True)
     if check:
         return
     out = root / "generation"
