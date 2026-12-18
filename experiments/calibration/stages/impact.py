@@ -10,9 +10,9 @@ def tangent(q, v):
                             .5*(w*omega+np.cross(r,omega))))
 
 
-def impact_solver(hz=960):
+def impact_solver(hz=960, *, proxy=None):
     assert hz in (960,1920)
-    model = native_model()
+    model = native_model(**(proxy or {}))
     model.opt.timestep = 1/hz
     base = mjx.put_model(model)
     init = mjx.make_data(base)
