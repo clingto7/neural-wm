@@ -156,3 +156,52 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 "$P" -Bu check_impact.py "$HOME/Documents/tmp/wm6-gsplat/room" "$G" "$H"
 "$P" -Bu score_full_clip.py "$H" "$G" "$HOME/Documents/tmp/wm6-gsplat/room"
 ```
+
+## 6I · 从匿名 3DGS 到运动候选和单球校准
+
+沿用 ADR-0004 和 6H 环境。合成 RGB-D 三视角静态重建，机位 0 的 RGB 视频 384×216，30 Hz，第 0–30 帧。长度为 m，时间为 s，速度为 m/s。重建保持采样行号，不增删点。
+
+- [discover_data.py](discover_data.py) 仅导出 motion-b-v1 与 6C 的三张静态 RGB-D、标定及单视角视频。10 段开发视频共用 6 个初态。首轮后增加 [7 个对照](discover_fresh.py)（3 个初态）。滚动和稳定性规则是在看过这批结果后加入。冻结规则后另用 [6 个测试](discover_holdout.py)（2 个新初态），不参与规则选择。impulse 为物理引擎轨迹，其余为指定运动。静止与接触场景中的生成端身份不保证可以从单段运动唯一辨识。
+- [discover.py](discover.py) 单球复用 6D 的 reconstruction.pt，其余从匿名 RGB-D 种子重建，均用相同的 gsplat 600 步静态优化。无归属、动作、碰撞几何或轨迹输入。全量渲染，每个 5 cm 体素共享一个三维速度。最初全零，取相对帧 1、2、4、8、12 优化 120 步，比较 2×2 平均后的 RGB 帧差，位移正则与梯度平滑沿用 6B。6C 的近邻核只读重建初态，比较几何连通、运动 links（τ=0.55 m/s）、relative（系数 0.8）。几何连通组也要满足速度和大小门槛。raw 使用原渲染，fill 以 0–12 帧时间中位数补透射背景。links 产生后续候选。
+- [proposals.py](proposals.py) 在相对帧 3、5、6、9、10、11 上单独重放各组均速平移，用 0、1、2、4、8、12 帧的时间中位数补背景。候选相对无运动的 RGB 帧差平方误差必须下降。visible 另要求初帧可见合成权重乘观测变化能量的总和，超过该组独立投影面积乘全图平均能量。对两条分支通过的组分别整组重放，在 raw、fill 和无运动间取误差最低者。补背景已用过部分重放帧，分数只用于估计。可见性检查是工作假设。
+- [revisit.py](revisit.py) 仅在初始未产生任何候选时，依次从 6、12、18 帧再试，使用原始第 0 帧作参照。第一个非空窗口即停止。owners 为候选行号映射，0 表示未归属。verified 额外要求该组在 raw 和 fill 两种分组中各有 IoU 大于 0.5 的对应组。两套映射同时保留，各自编号仅对当前版本有效。它们尚不支持已出现物体之后再增加其他物体。稳定性检查可能误删真运动。
+- [execute_group.py](execute_group.py) 只接受一个运动组，先用 replay 输出训练。另核对单球 visible、滚动、稳定筛选后逐点相同。沿用 6H 的 0.22 N·s 冲量、球形代理、水平地面、接触律、全片联合优化和时间修正。binding 仅更换归属，center 再以各轴高斯中心 1% 和 99% 分位数的中点初始化位置，extent 再用三轴半跨度中位数初始化半径。位置和尺寸在校准中固定。输出 JSON 含代理与物性记录，pt 为更新后的视觉状态。没有用球面拟合或平面检测做分组。
+- [score_discovery.py](score_discovery.py) 仅评估时读取原始射线命中身份，用生成轨迹是否变化筛出运动实体。按最大 IoU 匹配，未匹配组计零，分母为预测与参考组数的较大者，两边都空记 1。各段等权。单球用 6H 已知归属作对照，冻结参数后再用种子 6901、6902 的 96 个新动作，在 960、1920 Hz 分别用相同频率模拟参考与估计，按第 0–30 帧三维球心 RMSE（cm）评分。只检验单球运动预测。参考接触时刻来自 MuJoCo 直接记录。图示以稳定行号回到 RGB-D 采样坐标。
+
+### 复现 6I
+
+本机从仓库根执行。I 使用新目录。只向 radar 的 6i 工作目录传输 observations、new、holdout 三个数据子目录，不传参考标签。
+
+```sh
+cd experiments/calibration/stages
+D="$HOME/Documents/tmp"
+P="$D/wm4c/mj/bin/python"
+I="$D/wm6i-radar"
+B="$D/wm-motion-b2-v1/final/data"
+L="$D/wm6-relations-v1"
+mkdir -p "$I"
+"$P" -B discover_data.py "$B" "$L" "$I/observations"
+"$P" -B discover_fresh.py "$I/private" "$I/new"
+"$P" -B discover_holdout.py "$I/holdout-private" "$I/holdout"
+```
+
+radar 沿用 6F 的环境和工作目录。已部署版本使用低优先级、CPU 0–5。每批使用新的输出目录。
+
+```sh
+I="$R/6i"
+for spec in "observations discovery proposals supported revisit" "new extra extra-base extra-visible extra-revisit" "holdout blind blind-replay blind-visible blind-revisit"; do
+    set -- $spec
+    python -Bu discover.py "$I/$1" "$I/$2" "$R/6d/cuda"
+    python -Bu proposals.py "$I/$1" "$I/$2" "$I/$3" replay
+    python -Bu proposals.py "$I/$1" "$I/$2" "$I/$4" visible
+    python -Bu revisit.py "$I/$1" "$I/$2" "$I/$4" "$I/$5"
+done
+python -Bu execute_group.py "$I" "$R/6d/room/control/action.json" "$I/physics"
+```
+
+从 radar 回收各输出目录下的 clip-*.npz、各阶段候选目录及 physics/*.json，保持目录结构。本机在 stages 下执行。
+
+```sh
+"$P" -Bu score_discovery.py "$I" "$B" "$L" "$D/wm6h-radar"
+python3 -B plot_discovery.py "$I"
+```
