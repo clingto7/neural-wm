@@ -76,6 +76,13 @@ def serve(root, port):
         rows[-1].update(
             history=row.get("history", []), status=row["status"], cm=row["moving_cm"]
         )
+        if name.startswith("B"):
+            size = " × ".join(f"{x:.2f}" for x in b["half"] * 200)
+            center = ", ".join(f"{x:.2f}" for x in b["center"] * 100)
+            rows[-1]["geometry"] = (
+                f"Hunyuan 低模 {len(b['faces'])} 面 · 碰撞盒 {size} cm · "
+                f"中心 ({center}) cm · 偏航 {np.degrees(b['yaw']):.2f}°"
+            )
         return json.dumps(rows, allow_nan=False).encode()
 
     class Handler(BaseHTTPRequestHandler):
@@ -100,11 +107,11 @@ def serve(root, port):
                     return
                 mime = "application/json"
             elif (
-                url.path in ("/observed.mp4", "/proxy.mp4", "/eden.mp4")
+                url.path in ("/input.png", "/observed.mp4", "/proxy.mp4", "/eden.mp4")
                 and (root / url.path[1:]).is_file()
             ):
                 body_bytes = (root / url.path[1:]).read_bytes()
-                mime = "video/mp4"
+                mime = "image/png" if url.path.endswith(".png") else "video/mp4"
             else:
                 self.send_error(404)
                 return

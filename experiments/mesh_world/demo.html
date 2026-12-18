@@ -23,6 +23,9 @@ output{font-variant-numeric:tabular-nums}label{white-space:nowrap}strong{color:#
 <button>施加初速度</button>
 </form>
 <p>A 为已知几何，B 为重建几何。1 用直接标签，2 用 SAM。<label><input id="obb" type="checkbox">显示碰撞盒</label></p>
+<details id="scene" hidden><summary>检查建场 · 首帧分割与深度配准</summary>
+<img src="/input.png" alt="送入 Hunyuan 的首帧前景" width="384" style="background:#ddd;max-width:100%">
+<p id="dimensions"></p></details>
 <main></main>
 <footer><button id="play">重播</button><button id="reset">重置</button><input id="frame" type="range" min="0" max="30" value="0"><output id="time"></output></footer>
 <p id="info"></p>
@@ -79,12 +82,18 @@ async function run(e){
  const p=new URLSearchParams(new FormData(form))
  $('#info').textContent='正在推演…'
  try{
+  const started=performance.now()
   const res=await fetch('/trial?'+p);if(!res.ok)throw Error()
-  rows=await res.json();play()
+  rows=await res.json()
+  $('#scene').hidden=!rows[2].geometry
+  if(rows[2].geometry)$('#dimensions').textContent=rows[2].geometry
+  slider.value=0;draw()
+  const elapsed=Math.round(performance.now()-started)
+  play()
   const z=rows[2]
   $('#fit').textContent='棱锥接触 · 四个留出动作平均 RMSE　'+z.cm.toFixed(2)+' cm　·　优化器状态　'+z.status
   $('#trace').textContent=z.history.map(([m,l],i)=>[i+1,m.toFixed(6),l.toFixed(6)].join('    ')).join('\n')
-  $('#info').textContent='本次回放　'+p.get('group')+'　'+p.get('speed')+' m/s　'+p.get('angle')+'°　'+p.get('cone')
+  $('#info').textContent='本次回放　'+p.get('group')+'　'+p.get('speed')+' m/s　'+p.get('angle')+'°　'+p.get('cone')+'　·　请求至首帧绘制 '+elapsed+' ms'
  }catch{$('#info').textContent='推演失败，请检查本地服务'}finally{form.querySelector('button').disabled=false}
 }
 $('#obb').onchange=draw
