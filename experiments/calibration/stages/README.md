@@ -122,3 +122,37 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 "$P" -Bu score_routing.py "$G" "$HOME/Documents/tmp/wm6-radar/cuda" "$HOME/Documents/tmp/wm6f-radar"
 python3 -B plot_contact.py "$G"
 ```
+
+## 6H · 全片训练与首次接触的时间导数
+
+沿用 6G 的 motion-b-v1 单球、静态三视角重建和校验值、已知归属、球形碰撞代理、水平地面、初态、接触律及 0.22 N·s 冲量。MJX 960 Hz，视频 30 Hz。初始质量 0.30 kg，重力大小 8.7 m/s²。校准只读取静态图、机位 0 的第 0–30 帧动态 RGB、相机、已知分组和动作。估计端自行模拟接触，未读取参考接触时刻、轨迹或物性。
+
+- [impact.py](impact.py) 复用 6G 的前向模型。用 MJX 的接触距离判定首个穿入的零基积分步 k。增加在零点评价的辅助时间变量 s，沿初始线速度和重力分别平移初始位置和速度。用自动微分得到触地前状态高度 h 对物理参数 p 和 s 的导数。取 dτ/dp = −h_p/h_s，接触后使用 q_p + (q_s − dq/dt) dτ/dp。角速度按本地坐标转换为四元数导数。该近似保持首触时高度，并将位姿换回原观测时刻。s 不参与拟合。限单次非擦边碰撞、初始自由落体和水平面，未求解连续碰撞时刻，也未修改前向积分。时间修正思路可参阅 [Zhong 等，L4DC 2023](https://proceedings.mlr.press/v211/zhong23a.html)，此处自行实现估计端的反向近似。
+- [full_clip.py](full_clip.py) P 冻结高斯，J 沿用 6G 联合 Adam 和轮换静态视角约束。均跑 64 步。raw 沿用 MJX 导数，aligned 用上述时间修正，blend 将 960 与 1920 Hz 的原始位姿导数等权平均，均用 960 Hz 轨迹计算 RGB 残差。replay 用 aligned 提议，仅当前视觉状态不变时重放全片 MSE 下降才接受物理步，拒绝时保留 Adam 矩，J 的视觉仍正常更新。blend 与 replay 计算量更大。clean 比较全套，geometry 与 camera 沿用 6F 的 1 cm 和 4 px 偏移，仅测 J 的 raw 与 aligned。prefix 复用 6G 第 64 步，仅训练第 0–13 帧，更新次数相同，像素预算不同。
+- [check_impact.py](check_impact.py) 固定上轮 25 条轨迹的 1600 个更新，在相同参数变化下检验两种导数。沿用 6G 的前段和后续五帧，比较一阶预测与实际球心位移的内积符号及预测误差。逐步核对原生 MuJoCo 首触记录。仅诊断。另用本轮 P 的非零更新，比较两种导数预测的全片 RGB MSE 变化与实测变化的符号。J 同时更新视觉，未混入此指标。
+- [score_full_clip.py](score_full_clip.py) 独立检查 Adam、接受规则和部分首触时刻。固定最终参数，使用 6G 分布和新种子 6801、6802，每批 24 对初速度和等效冲量动作。0–30 帧球心 RMSE（cm）按 96 个动作等权平均。参考与估计均用 960 或均用 1920 Hz，另保存使用 960 Hz 参考的对比。参考质量只用于离线生成与评估，参考接触来自模拟器直接记录。看过这两批结果后追加 registered，用静态机位 0 和首帧相位相关修正主点。与 camera 及 clean 在种子 6803 的 48 个新动作上重测 J aligned。所有对照仅涉及同一世界。
+
+### 复现 6H
+
+radar 沿用 6F 的环境变量和目录，输出位置须为空。
+
+```sh
+OUT="$R/6h-replay"
+nice -n 15 taskset -c 0-5 python -Bu full_clip.py "$R/6d" "$OUT" clean
+for c in geometry camera; do
+    nice -n 15 taskset -c 0-5 python -Bu full_clip.py "$R/6d" "$OUT" "$c" J_raw J_aligned
+done
+nice -n 15 taskset -c 0-5 python -Bu full_clip.py "$R/6d" "$OUT" registered J_aligned
+```
+
+复制 13 份 JSON 到本机 H 后，从仓库根执行。G 需包含 6G 的 ticks.json。
+
+```sh
+cd experiments/calibration/stages
+G="$HOME/Documents/tmp/wm6g-radar"
+H="$HOME/Documents/tmp/wm6h-radar"
+P="$HOME/Documents/tmp/wm4c/mj/bin/python"
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+"$P" -Bu check_impact.py "$HOME/Documents/tmp/wm6-gsplat/room" "$G" "$H"
+"$P" -Bu score_full_clip.py "$H" "$G" "$HOME/Documents/tmp/wm6-gsplat/room"
+```
