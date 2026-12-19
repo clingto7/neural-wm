@@ -19,22 +19,35 @@ output{font-variant-numeric:tabular-nums}label{white-space:nowrap}strong{color:#
 <label>初始 μ <select name="start"><option>0.11</option><option>0.42</option></select></label>
 <label>速度 <input name="speed" type="range" min="0" max="1.2" step=".01" value=".82"><output></output> m/s</label>
 <label>方向 <input name="angle" type="range" min="0" max="360" value="35"><output></output>°</label>
-<label>MJX 回放 <select name="cone"><option value="pyramidal">棱锥</option><option value="elliptic">椭圆</option></select></label>
+<label id="coneChoice">MJX 回放 <select name="cone"><option value="pyramidal">棱锥</option><option value="elliptic">椭圆</option></select></label>
 <button>施加初速度</button>
 </form>
-<p>A 为已知几何，B 为重建几何。1 用直接标签，2 用 SAM。<label><input id="obb" type="checkbox">显示碰撞盒</label></p>
+<p><span id="legend">A 为已知几何，B 为重建几何。1 用直接标签，2 用 SAM。</span><label><input id="obb" type="checkbox">显示碰撞体</label></p>
 <details id="scene" hidden><summary>检查建场 · 首帧分割与深度配准</summary>
 <img src="/input.png" alt="送入 Hunyuan 的首帧前景" width="384" style="background:#ddd;max-width:100%">
 <p id="dimensions"></p></details>
 <main></main>
 <footer><button id="play">重播</button><button id="reset">重置</button><input id="frame" type="range" min="0" max="30" value="0"><output id="time"></output></footer>
 <p id="info"></p>
-<p>网格间距 10 cm。三列均为刚体几何投影，误差为当前帧三维质心距离。B2-cuda 用棱锥校准，B2-guard 和 B2-fd 用椭圆锥校准，分别采用零点保护的自动微分和位姿中心差分。MJX 回放可独立切换。</p>
+<p id="guide">网格间距 10 cm。三列均为刚体几何投影，误差为当前帧三维质心距离。B2-cuda 用棱锥校准，B2-guard 和 B2-fd 用椭圆锥校准，分别采用零点保护的自动微分和位姿中心差分。MJX 回放可独立切换。</p>
 <p id="fit"></p>
 <details><summary>查看联合优化的试探参数与损失</summary><pre id="trace"></pre></details>
 <section style="display:flex;flex-wrap:wrap;gap:12px;margin:24px 0"></section>
 <script>
 const $=s=>document.querySelector(s), form=$('form'), slider=$('#frame')
+const cup=form.elements.group.value.startsWith('C')
+if(cup){
+ document.title='陶瓷杯 · Neural WM'
+ $('h1').textContent='同一只杯子，四种碰撞体'
+ $('h1+p').textContent='用一次直线滑动校准摩擦。拖动旋转视角，按 Shift 拖动施加冲量。偏心距控制旋转方向和强度。'
+ $('#legend').textContent='C1 定向盒　C2 圆柱　C3 单凸包　C4 四凸包　'
+ $('#guide').textContent='网格间距 10 cm。误差为当前帧质心距离与相对首帧的旋转误差。参考杯始终显示原网格。下方视频固定为 C3 的斜向偏心冲量示例。'
+ $('#coneChoice').innerHTML='偏心距 <input name="arm" type="range" min="-3" max="3" step=".1" value="2"><output></output> cm'
+ form.elements.group.value='C3'
+ form.elements.angle.value=45
+ form.elements.speed.value=.92
+ form.querySelector('button').textContent='施加冲量'
+}
 const cards=['参考 · PyBullet','校准前 · MJX','校准后 · MJX'].map(title=>{
  let a=document.createElement('article')
  a.innerHTML='<h3>'+title+'</h3><canvas width="760" height="570"></canvas><aside>等待推演</aside>'
@@ -57,6 +70,23 @@ function draw(){
   for(let n=-18;n<=18;n++){
    line([[n/10,-2,0],[n/10,2,0]],'#cbd6ce')
    line([[-2,n/10,0],[2,n/10,0]],'#cbd6ce')
+  }
+  if(cup){
+   const r=rows[k], [local,triangles]=r.collision&&$('#obb').checked?r.collision:[r.points,tri]
+   const points=local.map(p=>r.rotation[i].map(([a,b,c],j)=>a*p[0]+b*p[1]+c*p[2]+r.xyz[i][j]))
+   line(r.xyz.slice(0,i+1),'#cc6927',5)
+   const z=points.map(([x,y,h])=>-(x*Math.sin(az)+y*Math.cos(az))*Math.cos(el)+h*Math.sin(el))
+   const order=f=>z[f[0]]+z[f[1]]+z[f[2]]
+   for(const f of [...triangles].sort((a,b)=>order(a)-order(b))){
+    const [a,b,c]=f.map(n=>points[n])
+    const [x,y,h]=b.map((v,j)=>v-a[j]),[u,v,w]=c.map((v,j)=>v-a[j])
+    const nx=y*w-h*v,ny=h*u-x*w,nz=x*v-y*u
+    const light=(nz-.5*nx-.3*ny)/Math.max(1e-10,Math.hypot(nx,ny,nz))
+    const col='hsl('+(k&&$('#obb').checked?28:199)+' 53% '+(43+light*17)+'%)'
+    line([a,b,c],col,1.3,col)
+   }
+   cards[k].querySelector('aside').textContent='μ '+mu.toFixed(4)+'　·　'+err[i].toFixed(2)+' cm　·　'+r.angle[i].toFixed(1)+'°'
+   return
   }
   const b=mesh[i]
   line(mesh.slice(0,i+1).map(v=>v[0].map((x,j)=>(x+v[7][j])/2)),'#cc6927',5)
@@ -91,9 +121,9 @@ async function run(e){
   const elapsed=Math.round(performance.now()-started)
   play()
   const z=rows[2]
-  $('#fit').textContent=(z.study!=null?'当前回放 · 24 个新动作平均 RMSE　'+z.study.toFixed(2):'棱锥回放 · 原四个动作平均 RMSE　'+z.cm.toFixed(2))+' cm　·　优化器状态　'+z.status
+  $('#fit').textContent=cup?'四个偏心动作平均 RMSE　'+z.spin[0].toFixed(2)+' cm　·　'+z.spin[1].toFixed(2)+'°　·　'+z.status:(z.study!=null?'当前回放 · 24 个新动作平均 RMSE　'+z.study.toFixed(2):'棱锥回放 · 原四个动作平均 RMSE　'+z.cm.toFixed(2))+' cm　·　优化器状态　'+z.status
   $('#trace').textContent=z.history.map(([m,l],i)=>[i+1,m.toFixed(6),l.toFixed(6)].join('    ')).join('\n')
-  $('#info').textContent='本次回放　'+p.get('group')+'　'+p.get('speed')+' m/s　'+p.get('angle')+'°　'+p.get('cone')+'　·　请求至首帧绘制 '+elapsed+' ms'
+  $('#info').textContent='本次回放　'+p.get('group')+'　'+p.get('speed')+' m/s　'+p.get('angle')+'°　'+(cup?'偏心距 '+p.get('arm')+' cm':p.get('cone'))+'　·　请求至首帧绘制 '+elapsed+' ms'
  }catch{$('#info').textContent='推演失败，请检查本地服务'}finally{form.querySelector('button').disabled=false}
 }
 $('#obb').onchange=draw

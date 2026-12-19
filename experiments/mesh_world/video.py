@@ -54,7 +54,7 @@ def observed(root):
     encode(root / "observed.mp4", np.concatenate(tracks, axis=1), FPS)
 
 
-def frame(points, faces, floor):
+def frame(points, faces, floor, *, cup=False):
     # All triangles in this tabletop setup are in front of the camera.
     h, w = H * 2, W * 2
     cam = (points - EYE) @ CAM.T
@@ -93,6 +93,8 @@ def frame(points, faces, floor):
         if normal @ (EYE - a) < 0:
             normal *= -1
         color = np.array([244, 171, 83] if normal[2] > 0.65 else [49, 137, 156])
+        if cup:
+            color = np.array([43, 134, 182])
         rgb[r][valid] = np.clip(
             color * (0.82 + 0.2 * normal @ [-0.4, -0.4, 0.8]), 0, 255
         )
@@ -111,13 +113,57 @@ def recording(root, group, backend):
         r for r in data["rows"][0] if r["method"] == "joint" and r["start"] == 0.11
     )
     q = engine(b)(row["mu"], ACTIONS["fast"])
+    write_clip(
+        root,
+        b,
+        q,
+        {
+            "group": group,
+            "backend": backend,
+            "mu": row["mu"],
+            "action": ACTIONS["fast"],
+            "fit": digest(scores),
+            "geometry": data["geometry"],
+        },
+    )
+
+
+def mug(root):
+    from cup import TESTS, load, simulator, source
+
+    b = load(root)
+    scores = root / "C3.json"
+    data = json.loads(scores.read_text())
+    if data["source"] != source(root):
+        raise ValueError("stale cup fit")
+    (row,) = [r for r in data["rows"] if r["clip"] == 0 and r["start"] == 0.42]
+    v, offset = TESTS["diagonal_1"]
+    q = simulator(b, "C3")(row["mu"], v, offset=offset)
+    write_clip(
+        root,
+        b,
+        q,
+        {
+            "group": "C3",
+            "backend": "cuda",
+            "mu": row["mu"],
+            "action": v,
+            "offset_m": offset,
+            "fit": digest(scores),
+            "geometry": digest(root / "cup.npz"),
+        },
+        cup=True,
+    )
+
+
+def write_clip(root, b, q, metadata, *, cup=False):
     t = np.arange(N) / FPS
     target = np.arange(25) / 24
     rot = Slerp(t, Rotation.from_quat(q[:, [4, 5, 6, 3]]))(target)
     xyz = np.column_stack([np.interp(target, t, col) for col in q[:, :3].T])
     pts = b["local_vertices"] @ rot.as_matrix().transpose(0, 2, 1) + xyz[:, None, :]
     rgb, mask, depth = map(
-        np.stack, zip(*(frame(p, b["faces"], b["floor"]) for p in pts))
+        np.stack, zip(*(frame(p, b["faces"], b["floor"], cup=cup) for p in pts))
     )
     out = root / "video"
     out.mkdir(exist_ok=True)
@@ -128,7 +174,9 @@ def recording(root, group, backend):
     (out / "prompts.json").write_text(
         json.dumps(
             {
-                "staticPrompt": "Fixed camera. An orange and teal rectangular cardboard box slides on a plain light wooden tabletop, slows down and stops. Natural light.",
+                "staticPrompt": "Fixed camera. A blue ceramic mug with a handle slides and rotates upright on a plain light wooden tabletop, slows down and stops. Natural light."
+                if cup
+                else "Fixed camera. An orange and teal rectangular cardboard box slides on a plain light wooden tabletop, slows down and stops. Natural light.",
                 "dynamicPrompts": [],
             }
         )
@@ -139,12 +187,7 @@ def recording(root, group, backend):
     (out / "source.json").write_text(
         json.dumps(
             {
-                "group": group,
-                "backend": backend,
-                "mu": row["mu"],
-                "action": ACTIONS["fast"],
-                "fit": digest(scores),
-                "geometry": data["geometry"],
+                **metadata,
                 "fps": 24,
                 "frames": 25,
             }
@@ -157,6 +200,10 @@ if __name__ == "__main__":
     p.add_argument("root", type=Path)
     p.add_argument("--group", choices=["A1", "A2", "B1", "B2"], default="B2")
     p.add_argument("--backend", choices=["cpu", "cuda"], default="cuda")
+    p.add_argument("--cup", action="store_true")
     args = p.parse_args()
     observed(args.root)
-    recording(args.root, args.group, args.backend)
+    if args.cup:
+        mug(args.root)
+    else:
+        recording(args.root, args.group, args.backend)

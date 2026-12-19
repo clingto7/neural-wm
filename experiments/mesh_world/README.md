@@ -106,3 +106,40 @@ test -s "$D/eden.mp4"
 "$P" -Bu reference.py "$D"
 "$P" -Bu demo.py "$D" 8793
 ```
+
+## 第三轮 · 陶瓷杯
+
+合成蓝色带把手空杯，物体质量固定 1 kg。沿用 v2 的相机、两种摩擦、两种初值、采样频率、31 帧、单位和固定 X 向训练视频规格。参考由 cup_reference.py 生成，空心杯身和管状把手分别做均匀密度积分，连接处体积重叠未扣除。PyBullet 碰撞体为圆柱加 11 个球，平面支撑。参考模型、标签及三维姿态只在生成和评价时使用。只把 observations.npz 送入 SAM 和 Hunyuan。
+
+从首帧深度拟合桌面、杯口圆和把手方向。依赖杯子直立、杯底和杯口近圆、把手可见、生成模型 Y 向上。低模约 1024 面，底圈给出中心，按径向分位数和高度配准。四组共用配准后视觉网格、质心、质量和完整惯量张量。C1 为定向包围盒，C2 为杯身圆柱，C3 为全网格单凸包，C4 为 CoACD 1.0.7 的四凸包近似（每块上限 48 点，种子 42）。四块上限可能阻止达到目标凹度 0.035。碰撞体统一落桌，使用第二轮的椭圆锥和零点梯度保护。只学习接触对摩擦，使用 SAM 联合监督。
+
+校准后冻结参数。保留原四个平移动作与静止，另外在侧向和斜向动作上分别加 ±2 cm 偏心距。对质量 1 kg 的物体，水平冲量 J 的数值等于初速度。作用点相对质心为偏心距乘以 (Jy, −Jx, 0) / |J|，释放时角动量增量为 (0, 0, 偏心距 × |J|)。分别由各自惯量求解角速度。比较绝对质心轨迹 RMSE 和相对首帧的旋转变化之间的 SO(3) 测地角 RMSE。角度以度计，静止单列，均值保留异常停止。耗时是预热后 Mac 上 240 个物理步的单次前向中位数，不含渲染。额外以 0.005 步长扫描训练损失，仅作优化诊断。
+
+复用前述 P、BLENDER、M 和环境变量，C 为两端独立的空输出目录。
+
+```sh
+# Mac
+"$P" -B cup_reference.py "$C"
+"$BLENDER" -b -t 4 --factory-startup --python-exit-code 1 -P capture.py -- --cup "$C"
+"$P" -B observations.py "$C" "$C/observations.npz"
+# radar 收到 observations.npz
+"$P" -B reconstruct.py sam "$C" --weights "$M/sam"
+"$P" -B reconstruct.py shape "$C" --weights "$M/hy"
+# Mac 取回 sam.npz、raw.glb、input.png
+"$BLENDER" -b -t 4 --factory-startup --python-exit-code 1 -P simplify.py -- --cup "$C"
+"$P" -B cup_geometry.py register "$C"
+# radar 收到 cup.npz、low.glb
+"$P" -B cup_geometry.py decompose "$C"
+for g in C1 C2 C3 C4; do "$P" -Bu cup.py "$C" "$g"; done
+"$P" -B cup_sweep.py "$C"
+# Mac 取回 parts.npz、C1.json 至 C4.json、sweep.json
+"$P" -B cup_score.py "$C"
+"$P" -B video.py "$C" --cup
+"$P" -B cup_check.py "$C"
+# radar 收到 video 目录
+"$P" -B eden.py "$C" --weights "$M/eden"
+# Mac 取回 eden.mp4
+"$P" -B demo.py "$C" 8794
+```
+
+实验台下方为固定的离线示例，使用 C3、第一段、初值 0.42、斜向正偏心距。切换实验台参数只更新几何回放。按住 Shift 拖动可改冲量，滑条设置偏心距，参考列始终显示参考网格。

@@ -53,6 +53,15 @@ def cone_trials(root, data):
 
 
 def serve(root, port):
+    if (root / "cup.npz").exists():
+        from cup_demo import trials
+
+        data, trial = trials(root)
+        return http(root, port, data, trial)
+    return box_demo(root, port)
+
+
+def box_demo(root, port):
     data = {}
     for group in ("B2", "B1", "A2", "A1"):
         for backend in ("cuda", "cpu"):
@@ -122,6 +131,10 @@ def serve(root, port):
             )
         return json.dumps(rows, allow_nan=False).encode()
 
+    http(root, port, data, trial)
+
+
+def http(root, port, data, trial):
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             url = urlsplit(self.path)
