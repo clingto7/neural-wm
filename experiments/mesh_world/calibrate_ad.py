@@ -64,7 +64,7 @@ def loss(r):
     return float((r * r).sum() / 44)
 
 
-def fit(s, i, start, method, z=0.0, inertia=1.0):
+def fit(s, i, start, method, z=0.0, inertia=1.0, project=None):
     x = base.copy()
     x[-1] = z
     x[2] = inertia
@@ -84,6 +84,8 @@ def fit(s, i, start, method, z=0.0, inertia=1.0):
         candidates = [(loss(r), 0.0, x)]
         for rate in [1.0, 0.4, 0.1]:
             trial = np.clip(x + rate * scale * dx, lo, hi)
+            if project is not None:
+                trial = project(trial, x + rate * scale * dx)
             candidates.append((loss(s.evaluate(trial, i)), rate, trial))
         _best, rate, new = min(candidates, key=lambda row: row[0])
         history.append(
