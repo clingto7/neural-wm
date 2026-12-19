@@ -41,7 +41,8 @@ def features(mask):
 
 
 class Objective:
-    def __init__(self, root):
+    def __init__(self, root, case):
+        self.case = case
         b = dict(np.load(root / "cup.npz"))
         self.world = World(b)
         sam = np.load(root / "sam.npz")
@@ -60,13 +61,16 @@ class Objective:
             torch.as_tensor(q.reshape(-1, 7), device="cuda", dtype=torch.float32)
         )
         pred = features(mask.reshape(len(TRAIN), len(FRAMES), *mask.shape[-2:]))
-        return (
+        residual = (
             (pred - self.obs[scene * len(TRAIN) : (scene + 1) * len(TRAIN)])
             .cpu()
             .numpy()
             .reshape(len(TRAIN), -1)
             .astype(float)
         )
+        if self.case == "no_wall":
+            residual[-1] = 0.0
+        return residual
 
 
 def proposal(jac, r, confidence, mode, n, iteration):
@@ -155,17 +159,26 @@ def solve(obj, scene, initial, mode):
     }
 
 
-def run(root, selected):
-    obj = Objective(root)
+def run(root, selected, case):
+    folder = root if case == "base" else root / case
+    folder.mkdir(exist_ok=True)
+    obj = Objective(root, case)
     assert len(obj.obs) % len(TRAIN) == 0
     for scene in range(len(obj.obs) // len(TRAIN)):
         for start in STARTS:
             initial = BASE.copy()
             initial[0] = start
+            if case != "base":
+                initial[3:] = [1.15, 0.0, 0.0, -0.006, 0.006]
             for mode in selected:
                 t = perf_counter()
                 row = solve(obj, scene, initial, mode)
-                row.update(source=obj.source, names=NAMES, seconds=perf_counter() - t)
+                row.update(
+                    case=case,
+                    source=obj.source,
+                    names=NAMES,
+                    seconds=perf_counter() - t,
+                )
                 print(
                     scene,
                     start,
@@ -175,7 +188,7 @@ def run(root, selected):
                     round(row["seconds"], 1),
                     flush=True,
                 )
-                (root / f"{scene}-{start}-{mode}.json").write_text(
+                (folder / f"{scene}-{start}-{mode}.json").write_text(
                     json.dumps(row, allow_nan=False, indent=2)
                 )
 
@@ -186,5 +199,6 @@ if __name__ == "__main__":
     p.add_argument(
         "--methods", nargs="+", choices=list(STRATEGIES), default=list(STRATEGIES)
     )
+    p.add_argument("--case", choices=["base", "shift", "no_wall"], default="base")
     args = p.parse_args()
-    run(args.root, args.methods)
+    run(args.root, args.methods, args.case)
