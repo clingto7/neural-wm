@@ -205,3 +205,37 @@ done
 # Mac
 "$P" -B score_ad.py "$U" "$E"
 ```
+
+## 第六轮 · 跨形状配准与物性不确定性
+
+数据 f1，初版 8633e46，追加凸包质心边界对照 39debe7。斜楔 wedge、24 边扁圆盘 puck、方台体 taper，均为合成凸刚体。物体造型、尺度、起始位置和朝向只在参考端指定。每件物体两组物性和四个动作，沿用 d1 的相机、世界划分、单位、帧号、SAM 提示、掩码损失、九参数尺度及迭代预算。训练只对已有动作拟合，无留出动作选模。参考世界逐步检查挡板正法向力，接触必须与动作设置一致。施力约定改为所有物体共用已知世界锚点 (−0.12, 0, 0.052) m，偏心附加角冲量为偏心距乘冲量大小。锚点不是建场输入，但提供了物体附近的位置信息。参考端的真值网格、初始位姿、标签和轨迹均不上传用于拟合。
+
+1. 复用 SAM、Hunyuan 和 1024 面简化预算。capture 和 simplify 的 --cup 开关仅选用网格输入和面数。cup.npz 是兼容第五轮的文件名。配准独立于类别，不读物体名称、杯口、把手或直立轴。取简化网格凸包最多 16 个不同的大面法向作为支撑候选，各试 24 个平面转角，前 12 名细化水平平移、平面转角和统一尺度。以 32 个投影支撑方向和可见深度点到凸包表面采样点距离打分，最低点贴桌。底面选择、单凸包、均匀密度惯量初始化、单物体、已知标定和水平支撑仍是先验，不能保证静态平衡。初帧 hull IoU 比较投影凸包与直接实例标签，SAM IoU 在全部帧上平均。
+2. 每物体四个分片，依次为两组物性各两个摩擦初值。每分片 joint 与 svd 同初值，另做四个独立 svd 初值实验，仅改质心高度 ±6 mm 或惯量倍数 0.75、1.25。后验诊断 inside 保留 svd 的默认初值，将质心的逐轴 ±15 mm 限制改为沿中心射线投影至视觉凸包内。其余参数界限未变。该对照在发现斜楔配准误差后添加，所有对象同一规则。多次 GPU 回放可能有微小数值差异。
+3. 每次拟合保存九维物性、归一化残差 Jacobian 的奇异值和弱方向投影矩阵。弱方向对应奇异值低于最大值 3%，投影矩阵对角线为各坐标落在弱方向中的平方比例。成对初值差取四分片绝对差均值。每个物性世界的 compatible 集合保留十次固定边界 svd 拟合中损失不超过该组最优值 1.1 倍的估计，逐参数记录范围及平均弱方向占比。10% 为探索性容差。初值、更新截断、边界及配准偏差都会影响这些量，不能解释为置信区间或后验概率。
+
+### 复现
+
+沿用上述 Mac 与 radar 环境，F 为各自的 f1 数据目录。按顺序对每个对象设置 dir 为 F 下对应子目录。Mac 仅运行一次数据生成。每个对象仅将 observations.npz 送到 radar，取回 sam.npz 和 raw.glb 后本地配准，再将 cup.npz 送至同一对象目录。最后取回 fit-*.json 评分。
+
+```sh
+# Mac，全部物体
+"$P" -B solids_reference.py prepare "$F"
+# Mac，每物体
+"$BLENDER" -b -t 5 --factory-startup --python-exit-code 1 -P capture.py -- --cup --series "$dir"
+"$P" -B solids_reference.py export "$dir"
+# radar
+"$P" -Bu reconstruct.py sam "$dir" --weights "$M/sam"
+"$P" -Bu reconstruct.py shape "$dir" --weights "$M/hy"
+# Mac
+"$BLENDER" -b -t 4 --factory-startup --python-exit-code 1 -P simplify.py -- --cup "$dir"
+"$P" -B register_solid.py "$dir"
+# radar
+export JAX_PLATFORMS=cpu OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+for shard in 0 1 2 3; do
+  "$P" -Bu belief.py "$dir" "$shard"
+  "$P" -Bu belief.py "$dir" "$shard" --inside
+done
+# Mac
+"$P" -B belief_score.py "$dir"
+```
