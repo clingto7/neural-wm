@@ -100,6 +100,44 @@ def build(input_path, folder):
     )
 
 
+def drop(input_path, folder, finish):
+    """Build every observed entity before fitting local normal compliance."""
+    import numpy as np
+
+    from instances import discover
+
+    folder.mkdir(parents=True, exist_ok=False)
+    obs = folder / "observations.npz"
+    shutil.copyfile(input_path, obs)
+    _, _, seeds = discover(np.load(obs))
+    r = Radar()
+    r.send(obs)
+    r.exec('"$P" -Bu instances.py "$J" "$D/models"')
+    for i in range(len(seeds)):
+        entity = folder / f"entity-{i}"
+        entity.mkdir()
+        for name in ("input.png", "sam.npz", "raw.glb"):
+            r.get(f"{entity.name}/{name}", entity)
+        call(
+            BLENDER,
+            "-b",
+            "-t",
+            "4",
+            "--factory-startup",
+            "--python-exit-code",
+            "1",
+            "-P",
+            "simplify.py",
+            "--",
+            "--cup",
+            entity,
+        )
+    for stage in ("free_pose.py", "compliant.py", "toy_video.py"):
+        call(sys.executable, "-Bu", stage, folder)
+    if finish:
+        generate(folder)
+
+
 def generate(folder):
     start = time.monotonic()
     r = Radar()
@@ -123,6 +161,11 @@ def generate(folder):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--drop",
+        action="store_true",
+        help="Multi-instance normal compliance from one 31-frame release clip",
+    )
     parser.add_argument("input", type=Path)
     parser.add_argument("folder", type=Path)
     parser.add_argument(
@@ -132,6 +175,9 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     folder = args.folder.resolve()
+    if args.drop:
+        drop(args.input.resolve(), folder, args.finish)
+        sys.exit(0)
     if args.finish and (
         folder.parent.name != "h1" or folder.name not in ("puck", "wedge", "taper")
     ):
