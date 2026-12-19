@@ -64,8 +64,9 @@ def loss(r):
     return float((r * r).sum() / 44)
 
 
-def fit(s, i, start, method):
+def fit(s, i, start, method, z=0.0):
     x = base.copy()
+    x[-1] = z
     x[0] = start
     history = []
     for step in range(12):
@@ -144,6 +145,13 @@ if __name__ == "__main__":
         )
 
     shard = int(sys.argv[3])
+    if 4 <= shard < 8:
+        i, idx = divmod(shard - 4, 2)
+        for z in (-0.006, 0.006):
+            row = fit(s, i, STARTS[idx], "joint", z)
+            save(f"probe-{shard}-{z}", row)
+            print(shard, z, row["x"][-1], row["loss"])
+        sys.exit(0)
     if shard == 0:
         save("audit", check(s))
     for i in range(2):
