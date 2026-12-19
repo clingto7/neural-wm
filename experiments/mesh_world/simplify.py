@@ -16,7 +16,7 @@ bpy.context.view_layer.objects.active = obj
 obj.select_set(True)
 before = len(obj.data.polygons)
 mod = obj.modifiers.new("lowpoly", "DECIMATE")
-mod.ratio = min(1.0, 256 / before)
+mod.ratio = min(1.0, (1024 if "--cup" in sys.argv else 256) / before)
 mod.use_collapse_triangulate = True
 bpy.ops.object.modifier_apply(modifier=mod.name)
 print("triangles", before, len(obj.data.polygons))

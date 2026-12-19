@@ -45,17 +45,25 @@ def material(name, color):
 
 bpy.ops.mesh.primitive_plane_add(size=10)
 bpy.context.object.data.materials.append(material("table", (0.72, 0.64, 0.53)))
-bpy.ops.mesh.primitive_cube_add(size=2)
-box = bpy.context.object
-box.scale = HALF
+if "--cup" in sys.argv:
+    ref = np.load(root / "reference.npz")
+    mesh = bpy.data.meshes.new("Ceramic")
+    mesh.from_pydata(ref["vertices"].tolist(), [], ref["faces"].tolist())
+    box = bpy.data.objects.new("Cup", mesh)
+    s.collection.objects.link(box)
+    box.data.materials.append(material("glaze", (0.025, 0.25, 0.48)))
+else:
+    bpy.ops.mesh.primitive_cube_add(size=2)
+    box = bpy.context.object
+    box.scale = HALF
+    box.data.materials.append(material("carton", (0.04, 0.27, 0.39)))
+    box.data.materials.append(material("lid", (0.93, 0.38, 0.07)))
+    for face in box.data.polygons:
+        if face.normal.z > 0.9:
+            face.material_index = 1
+
 box.rotation_mode = "QUATERNION"
 box.pass_index = 1
-box.data.materials.append(material("carton", (0.04, 0.27, 0.39)))
-box.data.materials.append(material("lid", (0.93, 0.38, 0.07)))
-for face in box.data.polygons:
-    if face.normal.z > 0.9:
-        face.material_index = 1
-
 for mu in MATERIALS:
     frames, masks = [], []
     for i, pose in enumerate(np.load(root / f"poses-{mu}.npy")):
