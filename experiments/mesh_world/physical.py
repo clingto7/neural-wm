@@ -73,8 +73,16 @@ class World:
         data = mujoco.MjData(model)
         tracks = []
         wall = model.geom("wall").id
+        default_quat = model.geom_quat[wall].copy()
         for a in actions:
-            model.geom_pos[wall, 1] = 5.0 if a.wall is None else a.wall
+            normal = np.array(getattr(a, "normal", (0, 1)))
+            model.geom_pos[wall, :2] = normal * (5.0 if a.wall is None else a.wall)
+            if tuple(normal) == (0, 1):
+                model.geom_quat[wall] = default_quat
+            else:
+                model.geom_quat[wall] = Rotation.from_rotvec(
+                    np.r_[normal[1], -normal[0], 0.0] * np.pi / 2
+                ).as_quat()[[3, 0, 1, 2]]
             mujoco.mj_resetData(model, data)
             v = np.r_[a.xy, 0.0]
             if a.impulse:

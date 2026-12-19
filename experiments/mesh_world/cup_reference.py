@@ -53,7 +53,9 @@ def ceramic():
     return mesh, path[::4]
 
 
-def oracle(mu, v, offset=0.0, *, mass=1.0, anchor=None, wall=None):
+def oracle(
+    mu, v, offset=0.0, *, mass=1.0, anchor=None, wall=None, contacts=None, normal=(0, 1)
+):
     mesh, path = ceramic()
     center = mesh.center_mass
     inertia, axes = np.linalg.eigh(mesh.moment_inertia)
@@ -72,10 +74,12 @@ def oracle(mu, v, offset=0.0, *, mass=1.0, anchor=None, wall=None):
             collisionFramePositions=[[0, 0, 0.057], *path.tolist()],
         )
         if wall is not None:
+            nx, ny = normal
             barrier = p.createMultiBody(
                 0,
                 p.createCollisionShape(p.GEOM_BOX, halfExtents=[1, 0.01, 0.1]),
-                basePosition=[0, wall + 0.01, 0.1],
+                basePosition=[nx * (wall + 0.01), ny * (wall + 0.01), 0.1],
+                baseOrientation=Rotation.from_euler("z", np.arctan2(-nx, ny)).as_quat(),
             )
             p.changeDynamics(barrier, -1, lateralFriction=0.2)
         body = p.createMultiBody(
@@ -112,6 +116,13 @@ def oracle(mu, v, offset=0.0, *, mass=1.0, anchor=None, wall=None):
                 rot = Rotation.from_quat(q) * principal.inv()
                 out.append([*x, *rot.as_quat()[[3, 0, 1, 2]]])
             p.stepSimulation()
+            if (
+                contacts is not None
+                and wall is not None
+                and i < (N - 1) * HZ // FPS
+                and any(c[9] > 0 for c in p.getContactPoints(body, barrier))
+            ):
+                contacts.append(i + 1)
         return np.array(out)
     finally:
         p.disconnect(client)

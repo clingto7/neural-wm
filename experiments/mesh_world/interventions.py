@@ -45,3 +45,26 @@ REPEAT = {
     "mixed2": Action((0.23, 0.84), True, 0.023, 0.118),
     "still": Action((0, 0)),
 }
+
+
+@dataclass(frozen=True)
+class WallProbe(Action):
+    normal: tuple = (0, 1)
+
+
+def directions(center):
+    # Post-hoc diagnostic. Same distance to wall and same initial speed.
+    result = {"still": Action((0, 0))}
+    for tag, (x, y) in {
+        "north": (0, 1),
+        "west": (-1, 0),
+        "south": (0, -1),
+        "east": (1, 0),
+    }.items():
+        for tangent in (-0.22, 0.22):
+            result[f"{tag}/{tangent}"] = WallProbe(
+                (x - y * tangent, y + x * tangent),
+                wall=float(x * center[0] + y * center[1] + 0.141),
+                normal=(x, y),
+            )
+    return result

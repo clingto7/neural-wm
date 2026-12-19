@@ -12,11 +12,18 @@ from world import CAM, EYE, F, H, W
 WORLDS = ((0.18, 0.82), (0.32, 1.18))
 
 
-def reference(b, world, a):
+def reference(b, world, a, contacts=None):
     mu, mass = WORLDS[world]
     v = np.array(a.xy) / (mass if a.impulse else 1)
     return oracle(
-        mu, v, a.arm, mass=mass, anchor=b["center"] if a.impulse else None, wall=a.wall
+        mu,
+        v,
+        a.arm,
+        mass=mass,
+        anchor=b["center"] if a.impulse else None,
+        wall=a.wall,
+        contacts=contacts,
+        normal=getattr(a, "normal", (0, 1)),
     )
 
 
