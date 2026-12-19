@@ -18,7 +18,7 @@ from tangent import simulator
 from video import write_clip
 
 NAMES = ("puck", "wedge", "taper")
-PROMPT = "Fixed camera. A single blue object slides on a plain light wooden tabletop, slows down and stops. Natural light. The object keeps its shape."
+PROMPT = ""
 
 
 class Asset:

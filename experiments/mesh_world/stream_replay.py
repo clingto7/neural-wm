@@ -35,7 +35,14 @@ def trajectory(folder, shard, src):
         assert min(totals, key=totals.get) == t["winner"]
         series.append([t["rows"][k]["x"] for k in ("plain", "memory", t["winner"])])
     xs = np.array(series)
-    assert ((xs >= lo) & (xs <= hi)).all()
+    if row.get("domain", "box") == "box":
+        assert ((xs >= lo) & (xs <= hi)).all()
+    else:
+        assert (
+            row["domain"] == "positive-hull"
+            and np.isfinite(xs).all()
+            and (xs[..., :4] > 0).all()
+        )
     return xs
 
 

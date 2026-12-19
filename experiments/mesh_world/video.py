@@ -9,6 +9,8 @@ import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
 from matrix import body, engine
+from palette import BACKGROUND
+from palette import color as entity_color
 from reconstruct import digest
 from world import ACTIONS, CAM, EYE, FPS, F, H, N, W
 
@@ -167,6 +169,8 @@ def write_clip(root, b, q, metadata, *, cup=False, observations=None, prompt=Non
     )
     out = root / "video"
     out.mkdir(exist_ok=True)
+    if prompt is not None:
+        rgb = np.where(mask[..., None], entity_color(0), np.array(BACKGROUND, np.uint8))
     encode(out / "recording.mp4", rgb)
     encode(
         out / "cover.png",
@@ -178,10 +182,11 @@ def write_clip(root, b, q, metadata, *, cup=False, observations=None, prompt=Non
         json.dumps(
             {
                 "staticPrompt": prompt
-                or (
-                    "Fixed camera. A blue ceramic mug with a handle slides and rotates upright on a plain light wooden tabletop, slows down and stops. Natural light."
+                if prompt is not None
+                else (
+                    "Fixed camera. A blue ceramic mug with a handle slides and rotates upright on a plain light wooden tabletop, slows down and stops."
                     if cup
-                    else "Fixed camera. An orange and teal rectangular cardboard box slides on a plain light wooden tabletop, slows down and stops. Natural light."
+                    else "Fixed camera. An orange and teal rectangular cardboard box slides on a plain light wooden tabletop, slows down and stops."
                 ),
                 "dynamicPrompts": [],
             }
