@@ -136,14 +136,20 @@ if __name__ == "__main__":
     out.mkdir(exist_ok=True)
     s = Study(root)
 
+    s.src["rule"] = "d1-arm-speed-com-height"
+
     def save(name, data):
         (out / (name + ".json")).write_text(
             json.dumps({"source": s.src, "data": data}, allow_nan=False)
         )
 
-    save("audit", check(s))
+    shard = int(sys.argv[3])
+    if shard == 0:
+        save("audit", check(s))
     for i in range(2):
-        for start in STARTS:
+        for idx, start in enumerate(STARTS):
+            if 2 * i + idx != shard:
+                continue
             for method in ("fixed", "joint", "staged", "svd"):
                 row = fit(s, i, start, method)
                 print(
