@@ -65,13 +65,6 @@ def bullet(mu, action, *, hz=HZ, slab=False):
 def simulator(
     half=HALF, start=START, yaw=0.0, cone="pyramidal", solver="Newton", floor=0.0
 ):
-    import jax
-    import jax.numpy as j
-    import mujoco
-    from mujoco import mjx
-
-    jax.config.update("jax_enable_x64", True)
-
     def vec(x):
         return " ".join(map(str, x))
 
@@ -82,12 +75,23 @@ def simulator(
     <geom name="box" type="box" size="{vec(half)}" mass="1"/></body></worldbody>
     <contact><pair geom1="floor" geom2="box" friction=".25 .25" condim="3"/></contact>
     </mujoco>"""
+    return compile_rollout(xml)
+
+
+def compile_rollout(xml):
+    import jax
+    import jax.numpy as j
+    import mujoco
+    from mujoco import mjx
+
+    jax.config.update("jax_enable_x64", True)
+
     model = mjx.put_model(mujoco.MjModel.from_xml_string(xml))
     init = mjx.make_data(model)
 
     def rollout(mu, v):
         m = model.replace(pair_friction=model.pair_friction.at[0, :2].set(mu))
-        d = init.replace(qvel=init.qvel.at[:2].set(v))
+        d = init.replace(qvel=init.qvel.at[: v.shape[0]].set(v))
 
         def step(d, _):
             d = mjx.step(m, d)
