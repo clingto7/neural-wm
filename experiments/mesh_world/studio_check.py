@@ -9,6 +9,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy.spatial.transform import Rotation, Slerp
 
+from palette import BACKGROUND, color
 from stream_movie import font
 from studio import Asset
 from video import encode, frame
@@ -22,9 +23,11 @@ def read(path, proxy=False):
     return np.frombuffer(raw, np.uint8).reshape(25, 384, 640, 3)
 
 
-def blue(rgb):
+def center(rgb, proxy=False):
     r, g, b = rgb.astype(float).transpose(3, 0, 1, 2)
-    mask = (b - r > 35) & (b - g > 8) & (b > 65)
+    mask = (
+        (g - r > 60) & (b - r > 45) if proxy else (b - r > 35) & (b - g > 8) & (b > 65)
+    )
     if np.min(mask.sum((1, 2))) < 100:
         raise ValueError("unreliable color mask")
     return np.stack([np.argwhere(m).mean(0) for m in mask])
@@ -50,7 +53,16 @@ def check(root):
     rot = Slerp(t, Rotation.from_quat(q[:, [4, 5, 6, 3]]))(u).as_matrix()
     xyz = np.column_stack([np.interp(u, t, col) for col in q[:, :3].T])
     points = b["local_vertices"] @ rot.transpose(0, 2, 1) + xyz[:, None, :]
-    prior = np.stack([frame(p, b["faces"], b["floor"], cup=True)[0] for p in points])
+    prior = np.stack(
+        [
+            np.where(
+                frame(p, b["faces"], b["floor"])[1][..., None],
+                color(0),
+                np.array(BACKGROUND, np.uint8),
+            )
+            for p in points
+        ]
+    )
     encode(folder / "before.mp4", prior)
     prior = read(folder / "before.mp4", True)
     obs = np.stack(
@@ -103,7 +115,9 @@ def check(root):
         ("eden_proxy", eden, proxy),
         ("eden_ref", eden, obs),
     ]:
-        err = np.linalg.norm(blue(a) - blue(b), axis=1)
+        err = np.linalg.norm(
+            center(a, a is prior or a is proxy) - center(b, b is proxy), axis=1
+        )
         stats[title] = [err.mean(), err.max(), err[-1]]
     print(stats)
     (folder / "metrics.json").write_text(json.dumps(stats))

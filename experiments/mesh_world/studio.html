@@ -14,7 +14,7 @@ aside{border-top:1px solid #d1dcd5;margin-top:24px;padding-top:12px}p{color:#4d6
 [hidden]{display:none!important}.pair{margin-top:14px}#status{font-size:14px}#time{min-width:55px}#numbers{font-family:monospace;font-size:14px}
 @media(max-width:740px){main,.pair{grid-template-columns:1fr}form{padding:10px;gap:10px}h3{font-size:14px}input{max-width:34vw}}
 </style>
-<header><div><small>NEURAL WM　 /　 MESH WORLD　 08</small><h1>交互世界实验台</h1></div>
+<header><div><small>NEURAL WM　 /　 MESH WORLD　 09</small><h1>交互世界实验台</h1><a href="/drop">斜面落体 · 多实体回弹实验 ↗</a></div>
 <section><img id="cut" alt="首帧 SAM 分割"><div><b id="mesh">加载模型</b><p id="numbers"></p></div></section></header>
 <form id="controls">
 <label>物体 <select name="asset"><option value="puck">圆盘</option><option value="wedge">斜楔</option><option value="taper">方台体</option></select></label>
@@ -31,7 +31,7 @@ aside{border-top:1px solid #d1dcd5;margin-top:24px;padding-top:12px}p{color:#4d6
 <footer><button id="play">重播</button><input id="scrub" aria-label="时间" type="range" min="0" max="30" value="0"><span id="time"></span><button id="resetCam">复位视角</button><span id="status"></span></footer>
 <p>拖动画面旋转视角，滚轮缩放。每次动作从初始位姿释放，保留所选阶段的物性。网格间距 5 cm，虚线为运动轨迹。</p>
 <aside><header><b>固定拍摄视角 · EdenLive</b><section><span id="msg"></span><button id="render" disabled>在 radar 生成</button></section></header>
-<p>按当前动作生成 1 秒视频。相机旋转只影响上方预览。生成结果不参与物理校准。</p>
+<p>按当前动作生成 1 秒视频。纯色代理，空提示词。相机旋转只影响上方预览。生成结果不参与物理校准。</p>
 <div class="pair" id="pair" hidden><article><h3>物理代理</h3><video muted playsinline loop></video></article><article><h3>V2V 输出</h3><video muted playsinline loop></video></article></div></aside>
 <script>
 const $=id=>document.getElementById(id),form=$('controls'),c=form.elements,can=[...document.querySelectorAll('canvas')],vid=[...document.querySelectorAll('video')]

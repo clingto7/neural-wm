@@ -22,13 +22,16 @@ PROMPT = ""
 
 
 class Asset:
-    def __init__(self, root, name):
+    def __init__(self, root, name, *, unboxed=False):
         if name not in NAMES:
             raise ValueError(name)
         self.name = name
         fresh = root / "h1" / name
         self.folder = fresh if (fresh / "build.json").exists() else root / "f1" / name
         self.fits = self.folder if self.folder == fresh else root / "g1" / name
+        if unboxed:
+            self.folder = root / "f1" / name
+            self.fits = root / "i1" / "rigid" / name
         self.b = dict(np.load(self.folder / "cup.npz"))
         self.src = sources(self.folder)
         if (

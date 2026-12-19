@@ -9,11 +9,16 @@ import traceback
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
+import numpy as np
+
 from studio import NAMES, Asset
 
 
 def serve(root, port):
     assets = {name: Asset(root, name) for name in NAMES}
+    for name in NAMES:
+        if (root / "i1" / "rigid" / name / "2.json").exists():
+            assets[name] = Asset(root, name, unboxed=True)
     for asset in assets.values():
         asset.trial()
     jobs = {}
@@ -38,6 +43,29 @@ def serve(root, port):
             self.wfile.write(data)
 
         def do_GET(self):
+            if self.path == "/drop":
+                return self.reply(
+                    Path(__file__).with_name("drop.html").read_bytes(),
+                    "text/html; charset=utf-8",
+                )
+            if self.path == "/entities":
+                entities = []
+                for path in sorted((root / "i1").glob("entity-*")):
+                    b = np.load(path / "body.npz")
+                    entities.append(
+                        {
+                            **json.loads((path / "fit.json").read_text()),
+                            "v": b["xyz"].tolist(),
+                            "f": b["faces"].tolist(),
+                            "n": b["normal"].tolist(),
+                        }
+                    )
+                return self.reply(entities)
+            if self.path in ("/compare.mp4", "/eden.mp4", "/proxy.mp4"):
+                path = root / "i1" / self.path[1:]
+                if path.exists():
+                    return self.reply(path.read_bytes(), "video/mp4")
+                return self.send_error(404)
             if self.path == "/":
                 return self.reply(
                     Path(__file__).with_name("studio.html").read_bytes(),

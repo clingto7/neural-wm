@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>斜面落体 · Neural WM</title>
+<style>
+*{box-sizing:border-box}body{max-width:1180px;width:94%;margin:30px auto;color:#153a34;background:#f4f4ef;font:16px/1.6 system-ui}a{color:#246b60}small{font:600 13px monospace;letter-spacing:2px;color:#448579}header,section,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:4px 0 18px;font-size:30px}main{display:grid;grid-template-columns:1fr 1fr;gap:16px}article{background:white;border:1px solid #d6e1d9;border-radius:12px;overflow:hidden}canvas,video{display:block;width:100%}canvas{touch-action:none;cursor:grab}h3{margin:12px 18px;font-size:17px}p{color:#506a63;font-size:15px}
+section{margin:16px 0;background:white;padding:16px;border-radius:12px}select,button,input{color:inherit;font:inherit;accent-color:#11705f;vertical-align:middle}button,select{padding:7px 12px;border:1px solid #d5dad6;border-radius:8px;cursor:pointer;background:white}button:first-of-type{background:#136959;color:white}label{white-space:nowrap}output{display:inline-block;min-width:80px}#tick{flex:1}footer{margin-top:14px}
+@media(max-width:770px){main{grid-template-columns:1fr}}
+</style>
+<header><small>NEURAL WM　 /　 CONTACT　 09</small><a href="/">回到刚体实验台</a></header>
+<h1>斜面上的压缩与回弹</h1>
+<main><article><h3>模拟 · 拖动旋转视角</h3><canvas width="920" height="650"></canvas></article>
+<article><h3>原始实验 · 四路对照慢放</h3><video src="/compare.mp4" controls autoplay muted loop playsinline></video></article></main>
+<footer><button id="run">释放</button><button id="reset">恢复校准值</button><input id="tick" type="range" min="0" max="960" value="0" aria-label="时间"><output id="time"></output></footer>
+<section><select id="object" aria-label="选择实体"></select>
+<label>离面高度 <input id="gap" type="range" min="0" max="300"><output id="height"></output></label>
+<label>刚度倍数 <input id="spring" type="range" min="10" max="250"><output id="stiff"></output></label>
+<label>阻尼倍数 <input id="damping" type="range" min="10" max="250"><output id="damp"></output></label></section>
+<p id="info"></p>
+<p>左侧调节单个实体的离面距离和接触响应。各实体只与拟合平面接触，沿法线压缩，不计算旋转和相互碰撞。右侧始终展示原始动作，未随操作重新生成。</p>
+<a href="/proxy.mp4">纯色代理视频</a>　<a href="/eden.mp4">EdenLive 输出</a>
+<script>
+const $=s=>document.getElementById(s),cv=document.querySelector('canvas'),ctx=cv.getContext('2d')
+let bodies=[],yaw=.15,tilt=.43,raf
+function solve(b){
+ let h=b.gap,v=0,u=0,x=0,n=b.n,g=-9.81*n[2],dt=1/960
+ const traj=[]
+ for(let i=0;i<=960;i++){
+  traj.push([h,x])
+  let gate=1/(1+Math.exp(h/.0008))
+  v+=dt*(g+Math.max(0,-b.k_per_mass*b.k*h-b.c_per_mass*b.c*v)*gate)
+  u=(u+dt)*(1-gate);x+=dt*u;h+=dt*v
+ }
+ b.motion=traj
+}
+function draw(){
+ const t=+$('tick').value;$('time').value=(t/960).toFixed(3)+' s'
+ const C=Math.cos(yaw),S=Math.sin(yaw),P=Math.sin(tilt),Q=Math.cos(tilt)
+ function project([x,y,z]){z-=.195;return [460+975*(C*x+S*y),345-975*((-S*x+C*y)*P+z*Q),(-S*x+C*y)*Q-z*P]}
+ ctx.fillStyle='#102830';ctx.fillRect(0,0,920,650)
+ let n=bodies[0].n
+ ctx.strokeStyle='#2c5055'
+ for(let j=-15;j<=15;j++)for(let d of [0,1]){
+  ctx.beginPath()
+  for(let f of [-1,1]){let [x,y]=d?[j*.05,f]:[f,j*.05];ctx.lineTo(...project([x,y,-(x*n[0]+y*n[1])/n[2]]).slice(0,2))}
+  ctx.stroke()
+ }
+ const tris=[]
+ bodies.forEach((b,index)=>{
+  let [h,s]=b.motion[t],pos=b.v.map((p,j)=>project(p.map((q,i)=>q+(Math.max(h,0)-b.gap_m+Math.min(h,0)*b.rel[j])*n[i]+s*((i===2?-9.81:0)+9.81*n[2]*n[i]))))
+  for(let f of b.f){let [a,r,l]=f.map(k=>pos[k]);tris.push([a,r,l,index,a[2]+r[2]+l[2]])}
+ })
+ for(let [a,r,l,index] of tris.sort((a,b)=>b[4]-a[4])){
+  let dx=r[0]-a[0],dy=r[1]-a[1],dz=(r[2]-a[2])*975,ex=l[0]-a[0],ey=l[1]-a[1],ez=(l[2]-a[2])*975
+  let x=dy*ez-dz*ey,y=dz*ex-dx*ez,z=dx*ey-dy*ex
+  let shade=Math.abs((.3*x+.6*y+.7*z)/(Math.hypot(x,y,z)||1))
+  ctx.fillStyle=ctx.strokeStyle='hsl('+((166+index*222.49)%360)+' 65% '+(29+shade*37)+'%)'
+  ctx.beginPath();for(let pt of [a,r,l])ctx.lineTo(pt[0],pt[1]);ctx.closePath();ctx.fill();ctx.stroke()
+ }
+}
+function play(){
+ cancelAnimationFrame(raf);const start=performance.now()
+ function tick(){let t=Math.min(960,Math.round((performance.now()-start)*.32));$('tick').value=t;draw();if(t<960)raf=requestAnimationFrame(tick)}
+ tick()
+}
+function show(){
+ let b=bodies[$('object').selectedIndex]
+ $('gap').value=b.gap*1000;$('spring').value=b.k*100;$('damping').value=b.c*100
+ $('height').value=(b.gap*100).toFixed(1)+' cm';$('stiff').value=b.k.toFixed(2)+' ×';$('damp').value=b.c.toFixed(2)+' ×'
+ $('info').textContent=(b.updated?'视频校准':'运动不足，使用初值')+'　k/m = '+(b.k_per_mass*b.k).toFixed(1)+' s⁻²　c/m = '+(b.c_per_mass*b.c).toFixed(2)+' s⁻¹　斜面倾角 '+(Math.acos(b.n[2])*180/Math.PI).toFixed(2)+'°'
+}
+function reset(){for(let b of bodies){b.gap=Math.max(b.gap_m,0);b.k=b.c=1;solve(b)}show();play()}
+fetch('/entities').then(r=>r.json()).then(data=>{
+ bodies=data
+ if(!data.length){$('info').textContent='尚未完成多实体建场';return}
+ data.forEach((b,i)=>{let h=b.v.map(p=>p.reduce((s,x,j)=>s+x*b.n[j],0)),a=Math.min(...h);b.rel=h.map(x=>(x-a)/(Math.max(...h)-a));$('object').add(new Option('实体 '+(i+1)))})
+ $('object').onchange=show;$('run').onclick=play;$('reset').onclick=reset
+ $('tick').oninput=()=>{cancelAnimationFrame(raf);draw()}
+ for(let [id,key,unit] of [['gap','gap',1000],['spring','k',100],['damping','c',100]]){
+  $(id).oninput=()=>{let b=bodies[$('object').selectedIndex];b[key]=+$(id).value/unit;solve(b);show();play()}
+ }
+ cv.onpointerdown=e=>cv.setPointerCapture(e.pointerId)
+ cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId)){yaw+=e.movementX*.01;tilt=Math.min(1.5,Math.max(.05,tilt+.01*e.movementY));draw()}}
+ reset()
+})
+</script></html>
