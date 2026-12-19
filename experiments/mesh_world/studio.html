@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>交互世界 · Neural WM</title>
+<style>
+*{box-sizing:border-box}body{margin:28px auto;width:min(94%,1280px);background:#f4f4ef;color:#143731;font:15px/1.6 system-ui}header,section,footer,form{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{font-size:30px;margin:2px 0}small{font:600 12px monospace;letter-spacing:2px;color:#448579}
+header,footer{justify-content:space-between}form{background:white;border:1px solid #dce3da;padding:18px;border-radius:14px;margin:18px 0}
+input,select,button{accent-color:#137865;font:inherit;color:inherit;vertical-align:middle}select,button{padding:7px 12px;border:1px solid #d1dcd5;border-radius:8px;background:white;cursor:pointer}
+button.primary{color:white;background:#136959;border-color:#136959}button:disabled{opacity:.55;cursor:default}
+label{white-space:nowrap}output{font-variant-numeric:tabular-nums;display:inline-block;min-width:76px}#cut{background:#e2e8df;width:94px;border-radius:8px}
+main,.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}article{background:#122c32;border-radius:12px;overflow:hidden;color:white}
+h3{margin:13px 18px;font-size:16px;font-weight:550;display:flex;justify-content:space-between}span{font-variant-numeric:tabular-nums}canvas,video{display:block;width:100%;touch-action:none}canvas{cursor:grab}footer{margin:14px 0}#scrub{flex:1}
+aside{border-top:1px solid #d1dcd5;margin-top:24px;padding-top:12px}p{color:#4d6861;margin:7px 0}
+[hidden]{display:none!important}.pair{margin-top:14px}#status{font-size:14px}#time{min-width:55px}#numbers{font-family:monospace;font-size:14px}
+@media(max-width:740px){main,.pair{grid-template-columns:1fr}form{padding:10px;gap:10px}h3{font-size:14px}input{max-width:34vw}}
+</style>
+<header><div><small>NEURAL WM　 /　 MESH WORLD　 08</small><h1>交互世界实验台</h1></div>
+<section><img id="cut" alt="首帧 SAM 分割"><div><b id="mesh">加载模型</b><p id="numbers"></p></div></section></header>
+<form id="controls">
+<label>物体 <select name="asset"><option value="puck">圆盘</option><option value="wedge">斜楔</option><option value="taper">方台体</option></select></label>
+<label>物性组 <select name="scene"><option value="0">01</option><option value="1">02</option></select></label>
+<label>学习进度 <select name="stage"><option value="0">初始</option><option value="1">1 · 滑动</option><option value="2">2 · 推动</option><option value="3">3 · 偏心</option><option value="4" selected>4 · 撞墙后</option></select></label>
+<select name="mode" aria-label="动作"><option value="push">施加冲量</option><option value="slide">设置初速度</option></select>
+<label>大小 <input name="strength" type="range" min="0" max="110" value="74"><output id="force"></output></label>
+<label>方向 <input name="angle" type="range" min="-180" max="180" value="0"><output id="degrees"></output></label>
+<label>偏心 <input name="arm" type="range" min="-30" max="30" value="0"><output id="offset"></output></label>
+<button class="primary" type="submit">施加动作</button><button type="reset">恢复示例</button>
+</form>
+<main><article><h3>初始物性 <span>μ 0.250　1.000 kg</span></h3><canvas width="920" height="480"></canvas></article>
+<article><h3>当前物性 <span id="params"></span></h3><canvas width="920" height="480"></canvas></article></main>
+<footer><button id="play">重播</button><input id="scrub" aria-label="时间" type="range" min="0" max="30" value="0"><span id="time"></span><button id="resetCam">复位视角</button><span id="status"></span></footer>
+<p>拖动画面旋转视角，滚轮缩放。每次动作从初始位姿释放，保留所选阶段的物性。网格间距 5 cm，虚线为运动轨迹。</p>
+<aside><header><b>固定拍摄视角 · EdenLive</b><section><span id="msg"></span><button id="render" disabled>在 radar 生成</button></section></header>
+<p>按当前动作生成 1 秒视频。相机旋转只影响上方预览。生成结果不参与物理校准。</p>
+<div class="pair" id="pair" hidden><article><h3>物理代理</h3><video muted playsinline loop></video></article><article><h3>V2V 输出</h3><video muted playsinline loop></video></article></div></aside>
+<script>
+const $=id=>document.getElementById(id),form=$('controls'),c=form.elements,can=[...document.querySelectorAll('canvas')],vid=[...document.querySelectorAll('video')]
+let models,result,seq=0,yaw=.4,pitch=.68,zoom=1,anim,poll,args
+function draw(){
+ if(!result)return
+ const k=+$('scrub').value
+ $('time').textContent=(k/30).toFixed(2)+' s'
+ const m=models[result.info.asset],scale=zoom*1430,C=Math.cos(yaw),S=Math.sin(yaw),P=Math.sin(pitch),Q=Math.cos(pitch)
+ function project([x,y,z]){return [460+scale*(C*x+S*y),278-scale*((-S*x+C*y)*P+z*Q),(-S*x+C*y)*Q-z*P]}
+ can.forEach((canvas,i)=>{
+  const ctx=canvas.getContext('2d'),track=i?result.after:result.before
+  ctx.clearRect(0,0,920,480)
+  function line(points,color,width=1){ctx.beginPath();for(let point of points)ctx.lineTo(...project(point).slice(0,2));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke()}
+  for(let j=-20;j<=20;j++){let v=j/20;for(let n of [0,1])line([-1,1].map(t=>n?[v,t,0]:[t,v,0]),j?'#214046':'#3b5958')}
+  ctx.setLineDash([6,5]);line(track.slice(0,k+1).map(q=>[q[0],q[1],0]),'#adc7bf',3);ctx.setLineDash([])
+  let [x,y,z,w,a,b,d]=track[k]
+  const vertices=m.v.map(([u,v,h])=>{
+   const l=2*(b*h-d*v),r=2*(d*u-a*h),t=2*(a*v-b*u)
+   return project([x+u+w*l+b*t-d*r,y+v+w*r+d*l-a*t,z+h+w*t+a*r-b*l])
+  })
+  const tris=m.f.map(f=>f.map(j=>vertices[j])).sort((a,b)=>b[0][2]+b[1][2]+b[2][2]-a[0][2]-a[1][2]-a[2][2])
+  for(const [u,v,h] of tris){
+    const a=v[0]-u[0],b=v[1]-u[1],c=(v[2]-u[2])*scale,d=h[0]-u[0],e=h[1]-u[1],f=(h[2]-u[2])*scale
+    const l=b*f-c*e,r=c*d-a*f,t=a*e-b*d
+    const light=Math.abs((.3*l+.6*r+.7*t)/(Math.hypot(l,r,t)||1))
+    ctx.fillStyle=ctx.strokeStyle='hsl('+(i?172:34)+' 62% '+(29+light*34)+'%)'
+    ctx.lineWidth=.65;ctx.beginPath();for(const p of [u,v,h])ctx.lineTo(p[0],p[1]);ctx.closePath();ctx.fill();ctx.stroke()
+  }
+ })
+}
+function play(){cancelAnimationFrame(anim);const t=performance.now();function tick(){let k=Math.min(30,Math.floor((performance.now()-t)*.03));$('scrub').value=k;draw();if(k<30)anim=requestAnimationFrame(tick)}tick()}
+function values(){
+ const o=Object.fromEntries(new FormData(form));for(const key of ['stage','scene','arm','strength','angle'])o[key]=+o[key]||0
+ return o
+}
+function edit(){
+ seq++;clearTimeout(poll);vid.forEach(v=>v.pause());$('pair').hidden=true;$('render').disabled=true;$('msg').textContent='施加动作后可生成';$('status').textContent='待施加动作'
+ c.arm.disabled=c.mode.value==='slide';$('force').value=(c.strength.value/100).toFixed(2)+(c.arm.disabled?' m/s':' N·s')
+ $('degrees').value=c.angle.value+'°';$('offset').value=c.arm.disabled?'—':c.arm.value+' mm'
+}
+async function post(path,body){let r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(r.status===409?'已有生成任务，请稍后重试':'执行失败');return r.json()}
+async function check(id,key){
+ const s=await (await fetch('/'+key+'/status')).json();if(id!==seq)return
+ $('render').disabled=s.state==='running'
+ if(s.state==='ready'){
+  $('msg').textContent='已生成 · '+s.seconds.toFixed(1)+' s';$('render').textContent='同步重播';$('pair').hidden=false
+  await Promise.all(vid.map((v,j)=>new Promise(resolve=>{v.onloadeddata=resolve;v.onerror=resolve;v.src='/'+key+(j?'/eden.mp4':'/proxy.mp4')})))
+  if(id!==seq)return
+  if(vid.some(v=>v.error)){$('msg').textContent='浏览器无法播放此视频';return}
+  for(const v of vid){v.currentTime=0;v.play().catch(()=>{})}
+ }else{
+  $('render').textContent='在 radar 生成';$('msg').textContent=({running:'离线生成中…',new:'当前动作尚未生成',error:'生成失败，可重试'})[s.state]
+  if(s.state==='running')poll=setTimeout(()=>check(id,key),2500)
+ }
+}
+async function run(){
+ edit();let id=seq;args=values();$('status').textContent='模拟中…'
+ try{
+ const start=performance.now(),r=await post('/trial',args);if(id!==seq)return
+ result=r;let m=models[args.asset];$('cut').src='/'+args.asset;$('mesh').textContent='SAM → Hunyuan · '+m.f.length+' 面'
+ $('numbers').textContent=[0,1,2].map(j=>{let a=m.v.map(v=>v[j]);return ((Math.max(...a)-Math.min(...a))*100).toFixed(1)}).join(' × ')+' cm'
+ $('params').textContent='μ '+r.info.params[0].toFixed(3)+'　'+r.info.params[1].toFixed(3)+' kg'
+ play();$('status').textContent='请求至首帧绘制 '+Math.round(performance.now()-start)+' ms';await check(id,r.key)
+ }catch(e){$('status').textContent=e.message}
+}
+$('render').onclick=async()=>{if(!$('pair').hidden){for(const v of vid){v.currentTime=0;v.play()}return}
+ const id=seq;$('render').disabled=true
+ try{let r=await post('/render',args);await check(id,r.key)}catch(e){$('msg').textContent=e.message;$('render').disabled=false}}
+$('play').onclick=play;$('scrub').oninput=()=>{cancelAnimationFrame(anim);draw()}
+$('resetCam').onclick=()=>{yaw=.4;pitch=.68;zoom=1;draw()}
+for(let cv of can){
+ cv.onpointerdown=e=>cv.setPointerCapture(e.pointerId)
+ cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId)){yaw+=e.movementX*.01;pitch=Math.max(.12,Math.min(1.55,pitch+e.movementY*.01));draw()}}
+ cv.onwheel=e=>{e.preventDefault();zoom=Math.min(3,Math.max(.45,zoom*Math.exp(-e.deltaY*.002)));draw()}
+}
+form.oninput=edit;form.onsubmit=e=>{e.preventDefault();run()};form.onreset=()=>setTimeout(run)
+fetch('/models').then(r=>r.json()).then(m=>{models=m;run()})
+</script></html>

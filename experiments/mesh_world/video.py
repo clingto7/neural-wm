@@ -156,7 +156,7 @@ def mug(root):
     )
 
 
-def write_clip(root, b, q, metadata, *, cup=False):
+def write_clip(root, b, q, metadata, *, cup=False, observations=None, prompt=None):
     t = np.arange(N) / FPS
     target = np.arange(25) / 24
     rot = Slerp(t, Rotation.from_quat(q[:, [4, 5, 6, 3]]))(target)
@@ -168,15 +168,21 @@ def write_clip(root, b, q, metadata, *, cup=False):
     out = root / "video"
     out.mkdir(exist_ok=True)
     encode(out / "recording.mp4", rgb)
-    encode(out / "cover.png", np.load(root / "observations.npz")["rgb"][0, :1])
+    encode(
+        out / "cover.png",
+        np.load(observations or root / "observations.npz")["rgb"][0, :1],
+    )
     (root / "proxy.mp4").write_bytes((out / "recording.mp4").read_bytes())
     np.savez_compressed(out / "geometry.npz", mask=mask, depth=depth, t=target, xyz=xyz)
     (out / "prompts.json").write_text(
         json.dumps(
             {
-                "staticPrompt": "Fixed camera. A blue ceramic mug with a handle slides and rotates upright on a plain light wooden tabletop, slows down and stops. Natural light."
-                if cup
-                else "Fixed camera. An orange and teal rectangular cardboard box slides on a plain light wooden tabletop, slows down and stops. Natural light.",
+                "staticPrompt": prompt
+                or (
+                    "Fixed camera. A blue ceramic mug with a handle slides and rotates upright on a plain light wooden tabletop, slows down and stops. Natural light."
+                    if cup
+                    else "Fixed camera. An orange and teal rectangular cardboard box slides on a plain light wooden tabletop, slows down and stops. Natural light."
+                ),
                 "dynamicPrompts": [],
             }
         )
