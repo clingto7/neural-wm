@@ -21,6 +21,7 @@ STRATEGIES = {
     "joint": 8,
     "staged": 8,
     "adaptive": 8,
+    "local": 8,
 }
 STEPS = 12
 PROBE = 0.06
@@ -81,6 +82,9 @@ def proposal(jac, r, confidence, mode, n, iteration):
         # Gate by local directional agreement and observability, without action labels.
         norms = np.linalg.norm(jac, axis=0)
         cols = cols[(confidence > 0.25) & (norms > 0.01 * norms.max())]
+    if mode == "local":
+        strength = np.linalg.norm(jac, axis=0)
+        cols = cols[strength > 0.01 * strength.max()]
     step = np.zeros(jac.shape[1])
     if not len(cols):
         return step, [], []
@@ -123,6 +127,15 @@ def solve(obj, scene, initial, mode):
         at_bound = (x[:n] == HI[:n]) | (x[:n] == LO[:n])
         jac = (a + b) / (2 - at_bound.astype(int))
         confidence[at_bound] = 1.0
+        weights = None
+        if mode == "local":
+            # Use two-sided agreement separately for each observable block.
+            left, right = [z.reshape(len(TRAIN), -1, n) for z in (a, b)]
+            energy = np.sum(left**2 + right**2, axis=1)
+            agree = 2 * np.sum(left * right, axis=1) / np.maximum(energy, 1e-12)
+            weights = np.clip(agree, 0.1, 1.0)
+            weights[:, at_bound] = 1.0
+            jac = (jac.reshape(len(TRAIN), -1, n) * weights[:, None, :]).reshape(-1, n)
         step, active, s = proposal(jac, residual.ravel(), confidence, mode, n, it)
         trials = []
         for scale in (1.0, 0.4, 0.12):
@@ -139,6 +152,7 @@ def solve(obj, scene, initial, mode):
                 "loss": loss,
                 "x": x.tolist(),
                 "active": active,
+                "weights": None if weights is None else weights.tolist(),
                 "sv": s,
                 "cos": confidence.tolist(),
                 "accepted": accepted,

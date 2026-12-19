@@ -10,7 +10,7 @@ import numpy as np
 from cup_score import relative
 from evaluate import stop
 from identify import STEPS, STRATEGIES
-from interventions import TEST, TRAIN
+from interventions import REPEAT, TEST, TRAIN
 from physical import BASE, HI, LO, STARTS, World, sources
 from series_reference import WORLDS, reference
 
@@ -36,7 +36,7 @@ def measure(q, target, hull, action):
     }
 
 
-def evaluate(root, folder, modes, perturb):
+def evaluate(root, folder, modes, perturb, actions, filename):
     b = dict(np.load(root / "cup.npz"))
     sim = World(b)
     rows = []
@@ -46,7 +46,7 @@ def evaluate(root, folder, modes, perturb):
             np.testing.assert_array_equal(
                 reference(b, i, a), np.load(root / f"poses-{i * len(TRAIN) + j}.npy")
             )
-        refs = {k: reference(b, i, a) for k, a in TEST.items()}
+        refs = {k: reference(b, i, a) for k, a in actions.items()}
         for start in STARTS:
             initial = BASE.copy()
             initial[0] = start
@@ -58,6 +58,8 @@ def evaluate(root, folder, modes, perturb):
                     f = json.loads((folder / f"{i}-{start}-{mode}.json").read_text())
                     assert (
                         f["source"] == source
+                        and f.get("case", "base")
+                        == ("base" if not perturb else folder.name)
                         and f["scene"] == i
                         and f["strategy"] == mode
                     )
@@ -71,11 +73,11 @@ def evaluate(root, folder, modes, perturb):
                     ).all()
                     np.testing.assert_array_equal(x[n:], initial[n:])
                     assert (x >= LO).all() and (x <= HI).all()
-                tracks = sim.rollout(x, TEST.values(), visual=False)
+                tracks = sim.rollout(x, actions.values(), visual=False)
                 hull = sim.hull * [x[3], x[3], 1] + np.r_[x[6:8] - x[4:6], 0.0]
                 tests = {
                     k: measure(q, refs[k], hull, a)
-                    for q, (k, a) in zip(tracks, TEST.items(), strict=True)
+                    for q, (k, a) in zip(tracks, actions.items(), strict=True)
                 }
                 rows.append(
                     {
@@ -109,16 +111,16 @@ def evaluate(root, folder, modes, perturb):
                         t["cm"]
                         for r in subset
                         for k, t in r["test"].items()
-                        if TEST[k].wall
+                        if actions[k].wall
                     ]
                 ).item(),
                 3,
             ),
         )
-    (folder / "scores.json").write_text(
+    (folder / filename).write_text(
         json.dumps(
             {
-                "actions": {k: asdict(a) for k, a in TEST.items()},
+                "actions": {k: asdict(a) for k, a in actions.items()},
                 "source": source,
                 "rows": rows,
             },
@@ -130,6 +132,13 @@ def evaluate(root, folder, modes, perturb):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
-    evaluate(root, root, list(STRATEGIES), False)
-    for case in sys.argv[2:]:
-        evaluate(root, root / case, ["D3", "D4", "joint", "staged", "adaptive"], True)
+    for filename, actions in [("scores.json", TEST), ("repeat.json", REPEAT)]:
+        for case in ["base", *sys.argv[2:]]:
+            print(filename, case)
+            folder = root if case == "base" else root / case
+            modes = (
+                list(STRATEGIES)
+                if case == "base"
+                else ["D3", "D4", "joint", "staged", "adaptive", "local"]
+            )
+            evaluate(root, folder, modes, case != "base", actions, filename)

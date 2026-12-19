@@ -30,3 +30,18 @@ TEST = {
     "mixed2": Action((-0.19, 0.9), True, 0.015, 0.109),
     "still": Action((0, 0)),
 }
+
+# Independent replication after inspecting the baseline failure, not used by fit.
+REPEAT = {
+    "slide1": Action((0.78, -0.19)),
+    "slide2": Action((-0.33, 0.64)),
+    "push1": Action((0.55, -0.28), True),
+    "push2": Action((-0.39, 0.58), True),
+    "spin1": Action((0.65, 0.21), True, -0.028),
+    "spin2": Action((-0.25, 0.68), True, 0.017),
+    "wall1": Action((0.34, 1.02), wall=0.132),
+    "wall2": Action((-0.17, 0.97), wall=0.155),
+    "mixed1": Action((-0.08, 0.86), True, -0.016, 0.12),
+    "mixed2": Action((0.23, 0.84), True, 0.023, 0.118),
+    "still": Action((0, 0)),
+}
