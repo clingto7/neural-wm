@@ -239,3 +239,27 @@ done
 # Mac
 "$P" -B belief_score.py "$dir"
 ```
+
+## 第七轮 · 被动增量物性学习
+
+训练 ec8a6e2，离线回放 e88150d。g1 复用 f1 的三物体、两组物性、已知锚点、固定视觉、九参数、尺度与固定边界。每段独立重置刚体。每个物性世界分别按自由滑动、定量推动、偏心推动、撞挡板及其逆序学习。初始摩擦 0.25，质量 1 kg。沿用 f1 采样帧和损失。预处理载入所有 SAM 特征，更新函数仅接收当前动作与该段特征，不使用历史视频、未来动作、真值或评估结果。
+
+- 每段最多 6 步，候选步长与第五轮相同，若无下降提前停止。plain 只传递参数。memory 在归一化参数空间叠加每段末尾的截断 Gauss–Newton 矩阵，阈值为最大奇异值的 3%。用更新前估计为中心的二次惩罚约束当前更新。不存历史残差的一阶项。该矩阵近似局部敏感度，不能解释为已校准的后验精度。
+- bank 复用 memory，加入两路不同初值，质量 0.75 或 1.25 kg、惯量倍数 0.75 或 1.25、质心高度偏移 −6 或 +6 mm。各自更新并保留，以至今各片段刚学完的损失之和最小者输出。约三倍单路预算上限，不按历史重新评估或融合。初始对照统一使用默认估计。
+- 12 条序列，每条四条实际拟合路径。离线重放初始和每段后的快照，比较 nvdiffrast 掩码与 Blender 直接标签。每段按帧 1–30 平均 IoU，各段和各序列等权。forget 为前三段分别取刚学完减最终的 IoU 正部后平均，改善不能抵消退步。评估对象为已见动作。两种顺序共享数据。可视化使用正序，固定相机等比例裁切，黄色轮廓来自实例标签，青色为按模拟位姿投影的网格预览，IoU 用原始分辨率光栅结果。未做 V2V。
+
+复现时 F 和 G 分别指向 f1 和 g1 目录。同步 radar 的 G 到本地后评分。回放视频使用 Mac 上有 Pillow、NumPy 和 SciPy 的 Python 3.11、PingFang 与 ffmpeg。
+
+```sh
+# radar
+export JAX_PLATFORMS=cpu OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+for obj in puck wedge taper; do
+  for shard in 0 1 2 3; do
+    "$P" -Bu incremental.py "$F/$obj" "$G/$obj" "$shard"
+  done
+  "$P" -Bu stream_replay.py "$F/$obj" "$G/$obj"
+done
+# Mac
+"$P" -B stream_score.py "$F" "$G"
+"$P" -B stream_movie.py "$F" "$G"
+```
