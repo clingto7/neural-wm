@@ -27,7 +27,7 @@ def select(masks, confidence, prior):
     return masks[np.where(valid, iou + confidence * 0.25, -np.inf).argmax()]
 
 
-def segment(obs, weights, device):
+def segment(obs, weights, device, *, seed=None):
     import torch
     import torch.nn.functional as fn
     from transformers import Sam2Model
@@ -37,12 +37,16 @@ def segment(obs, weights, device):
     )
     rgb = obs["rgb"]
     h, w = rgb.shape[2:4]
-    y, x = np.mgrid[:h, :w]
-    rays = np.stack([x + 0.5, y + 0.5, np.ones_like(x)], -1) @ np.linalg.inv(obs["k"]).T
-    z = (obs["eye"] + obs["depth"][..., None] * (rays @ obs["camera"]))[..., 2]
-    seed = z > np.nanmedian(z) + 0.005
-    if not seed.any():
-        raise ValueError("no object above support")
+    if seed is None:
+        y, x = np.mgrid[:h, :w]
+        rays = (
+            np.stack([x + 0.5, y + 0.5, np.ones_like(x)], -1)
+            @ np.linalg.inv(obs["k"]).T
+        )
+        z = (obs["eye"] + obs["depth"][..., None] * (rays @ obs["camera"]))[..., 2]
+        seed = z > np.nanmedian(z) + 0.005
+        if not seed.any():
+            raise ValueError("no object above support")
     with torch.inference_mode():
 
         def frame(image, prior):
