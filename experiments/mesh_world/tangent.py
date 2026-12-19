@@ -17,7 +17,7 @@ lo = np.r_[LO, -0.015]
 hi = np.r_[HI, 0.015]
 
 
-def simulator(b, *, legacy=False):
+def simulator(b, *, legacy=False, anchor=None):
     jax.config.update("jax_enable_x64", True)
     native, tensor, _ = World(b).model(BASE)
     m = mjx.put_model(native)
@@ -34,7 +34,9 @@ def simulator(b, *, legacy=False):
         vx, vy, impulse, arm, y = control
         v = j.array([vx, vy, 0.0])
         torque = j.array([0.0, 0.0, arm * j.linalg.norm(v)]) - j.cross(com, v)
-        if not legacy:
+        if anchor is not None:
+            torque += j.cross(j.asarray(anchor) - b["center"], v)
+        elif not legacy:
             # d1 reference uses the current COM height and arm * SPEED for yaw.
             # Reproduce that synthetic convention without reading the oracle mass.
             torque = j.array([0.0, 0.0, arm * j.linalg.norm(v) / mass]) - j.cross(

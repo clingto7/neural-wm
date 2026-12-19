@@ -14,10 +14,10 @@ from tangent import base, hi, lo, names, scale, simulator
 
 
 class Study:
-    def __init__(self, root):
+    def __init__(self, root, *, anchor=None):
         self.src = sources(root)
         b = dict(np.load(root / "cup.npz"))
-        self.sim = simulator(b)
+        self.sim = simulator(b, anchor=anchor)
         self.render = Raster(b)
         sam = np.load(root / "sam.npz")
         assert sam["source"] == self.src["observations.npz"]
@@ -64,9 +64,10 @@ def loss(r):
     return float((r * r).sum() / 44)
 
 
-def fit(s, i, start, method, z=0.0):
+def fit(s, i, start, method, z=0.0, inertia=1.0):
     x = base.copy()
     x[-1] = z
+    x[2] = inertia
     x[0] = start
     history = []
     for step in range(12):
