@@ -26,7 +26,10 @@ class Study:
         ).reshape(2, 4, len(FRAMES) - 1, -1)
 
     def evaluate(self, x, i, grad=False):
-        poses = [self.sim(x, a, grad) for a in TRAIN]
+        return self.residual(x, TRAIN, self.obs[i], grad)
+
+    def residual(self, x, actions, target, grad):
+        poses = [self.sim(x, a, grad) for a in actions]
         if grad:
             q, g = map(np.stack, zip(*poses))
             assert np.isfinite(g).all()
@@ -38,7 +41,7 @@ class Study:
             q[:, FRAMES], device="cuda", dtype=torch.float32, requires_grad=grad
         )
         m = self.render(p.reshape(-1, 7))
-        r = features(m.reshape(4, len(FRAMES), *m.shape[-2:])) - self.obs[i]
+        r = features(m.reshape(len(actions), len(FRAMES), *m.shape[-2:])) - target
         # Per-frame L2 norm preserves the full squared mask objective.
         z = torch.cat(
             [r[:, :, :2], torch.linalg.vector_norm(r[:, :, 2:], dim=-1, keepdim=True)],
