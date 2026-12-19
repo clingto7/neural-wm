@@ -1,0 +1,32 @@
+"""Known controls in SI. arm is a signed distance from a fixed scene anchor."""
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class Action:
+    xy: tuple
+    impulse: bool = False
+    arm: float = 0.0
+    wall: float | None = None
+
+
+TRAIN = (
+    Action((0.95, 0)),
+    Action((0.74, 0), True),
+    Action((0.66, 0.25), True, 0.025),
+    Action((0, 0.94), wall=0.124),
+)
+TEST = {
+    "slide1": Action((0.46, 0.52)),
+    "slide2": Action((-0.79, 0.31)),
+    "push1": Action((0.34, 0.57), True),
+    "push2": Action((0.8, -0.25), True),
+    "spin1": Action((0.1, 0.69), True, -0.019),
+    "spin2": Action((0.53, -0.42), True, 0.032),
+    "wall1": Action((0.25, 0.95), wall=0.15),
+    "wall2": Action((-0.21, 0.89), wall=0.115),
+    "mixed1": Action((0.24, 0.82), True, -0.012, 0.107),
+    "mixed2": Action((-0.19, 0.9), True, 0.015, 0.109),
+    "still": Action((0, 0)),
+}

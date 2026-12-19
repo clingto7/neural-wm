@@ -64,7 +64,20 @@ else:
 
 box.rotation_mode = "QUATERNION"
 box.pass_index = 1
-for mu in MATERIALS:
+keys = MATERIALS
+if "--series" in sys.argv:
+    from interventions import TRAIN
+
+    keys = range(len(np.load(root / "series.npy")))
+    bpy.ops.mesh.primitive_cube_add(size=2)
+    barrier = bpy.context.object
+    barrier.scale = (1, 0.01, 0.1)
+    barrier.data.materials.append(material("stop", (0.47, 0.38, 0.29)))
+for mu in keys:
+    if "--series" in sys.argv:
+        wall = TRAIN[mu % len(TRAIN)].wall
+        barrier.hide_render = wall is None
+        barrier.location = (0, (wall or 0) + 0.01, 0.1)
     frames, masks = [], []
     for i, pose in enumerate(np.load(root / f"poses-{mu}.npy")):
         box.location, box.rotation_quaternion = pose[:3], pose[3:]

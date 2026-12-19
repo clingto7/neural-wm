@@ -53,7 +53,7 @@ def ceramic():
     return mesh, path[::4]
 
 
-def oracle(mu, v, offset=0.0):
+def oracle(mu, v, offset=0.0, *, mass=1.0, anchor=None, wall=None):
     mesh, path = ceramic()
     center = mesh.center_mass
     inertia, axes = np.linalg.eigh(mesh.moment_inertia)
@@ -71,8 +71,15 @@ def oracle(mu, v, offset=0.0):
             lengths=[0.114] + [0] * len(path),
             collisionFramePositions=[[0, 0, 0.057], *path.tolist()],
         )
+        if wall is not None:
+            barrier = p.createMultiBody(
+                0,
+                p.createCollisionShape(p.GEOM_BOX, halfExtents=[1, 0.01, 0.1]),
+                basePosition=[0, wall + 0.01, 0.1],
+            )
+            p.changeDynamics(barrier, -1, lateralFriction=0.2)
         body = p.createMultiBody(
-            1,
+            mass,
             shape,
             basePosition=[-0.12, 0, 0],
             baseOrientation=orientation.as_quat(),
@@ -83,18 +90,21 @@ def oracle(mu, v, offset=0.0):
         p.changeDynamics(
             body,
             -1,
-            localInertiaDiagonal=inertia.tolist(),
+            localInertiaDiagonal=(mass * inertia).tolist(),
             lateralFriction=mu,
             linearDamping=0,
             angularDamping=0,
         )
         p.changeDynamics(plane, -1, lateralFriction=1.0)
-        impulse = np.r_[v, 0.0]
+        impulse = mass * np.r_[v, 0.0]
         torque = np.array([0.0, 0.0, offset * np.linalg.norm(v)])
+        if anchor is not None:
+            center_world = np.asarray(p.getBasePositionAndOrientation(body)[0])
+            torque += np.cross(np.r_[anchor[:2] - center_world[:2], 0.0], impulse)
         omega = orientation.apply(
-            np.linalg.solve(mesh.moment_inertia, orientation.inv().apply(torque))
+            np.linalg.solve(mass * mesh.moment_inertia, orientation.inv().apply(torque))
         )
-        p.resetBaseVelocity(body, impulse, omega)
+        p.resetBaseVelocity(body, impulse / mass, omega)
         out = []
         for i in range((N - 1) * HZ // FPS + 1):
             if i % (HZ // FPS) == 0:
