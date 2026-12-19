@@ -10,14 +10,46 @@ from urllib.parse import parse_qs, urlsplit
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from cone import held_out, inputs
 from fit import CORNERS
 from matrix import body, engine
+from reconstruct import digest
 from world import ACTIONS, INITIAL, MATERIALS, bullet
 
 
 def vertices(q, mesh):
     rot = Rotation.from_quat(q[:, [4, 5, 6, 3]]).as_matrix()
     return (mesh @ rot.transpose(0, 2, 1) + q[:, None, :3]).round(6).tolist()
+
+
+def cone_trials(root, data):
+    if not (root / "cone-scores.json").exists():
+        return {}
+    scores = json.loads((root / "cone-scores.json").read_text())
+    fits = json.loads((root / "cone-fit.json").read_text())
+    if (
+        scores["source"] != inputs(root)
+        or scores["fit"] != digest(root / "cone-fit.json")
+        or scores["base"] != digest(root / "B2-cuda.json")
+    ):
+        raise ValueError("stale contact study")
+    for method in ("guard", "fd"):
+        data[f"B2-{method}"] = [
+            [
+                dict(r, method="joint")
+                for r in fits["rows"]
+                if r["clip"] == i and r["method"] == method
+            ]
+            for i in range(len(MATERIALS))
+        ]
+    result = {}
+    for r in scores["rows"]:
+        if r["method"] in ("default", "oracle"):
+            continue
+        name = "B2-cuda" if r["method"] == "frozen" else "B2-" + r["method"]
+        key = (name, r["cone"], r["reference"], r["start"])
+        result[key] = float(np.mean([r["test"][k]["cm"] for k, _ in held_out()]))
+    return result
 
 
 def serve(root, port):
@@ -33,11 +65,13 @@ def serve(root, port):
             g["rows"] for g in json.loads((root / "scores.json").read_text())
         ]
 
+    study = cone_trials(root, data)
+
     @lru_cache(maxsize=4)
     def sim(key, cone):
         return engine(body(root, key), cone)
 
-    sim("A", "pyramidal")(0.25, ACTIONS["train"])
+    sim(next(iter(data))[0], "pyramidal")(0.25, ACTIONS["train"])
 
     def trial(args):
         mu, start, speed, theta = [
@@ -74,7 +108,10 @@ def serve(root, port):
                 )
             rows.append(result)
         rows[-1].update(
-            history=row.get("history", []), status=row["status"], cm=row["moving_cm"]
+            history=row.get("history", []),
+            status=row["status"],
+            cm=row.get("moving_cm"),
+            study=study.get((name, args["cone"][0], mu, start)),
         )
         if name.startswith("B"):
             size = " × ".join(f"{x:.2f}" for x in b["half"] * 200)

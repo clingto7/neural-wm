@@ -29,7 +29,7 @@ output{font-variant-numeric:tabular-nums}label{white-space:nowrap}strong{color:#
 <main></main>
 <footer><button id="play">重播</button><button id="reset">重置</button><input id="frame" type="range" min="0" max="30" value="0"><output id="time"></output></footer>
 <p id="info"></p>
-<p>网格间距 10 cm。三列均为刚体几何投影，误差为当前帧三维质心距离。校准使用所选组的掩码与 MJX 棱锥接触，椭圆回放只用于诊断。</p>
+<p>网格间距 10 cm。三列均为刚体几何投影，误差为当前帧三维质心距离。B2-cuda 用棱锥校准，B2-guard 和 B2-fd 用椭圆锥校准，分别采用零点保护的自动微分和位姿中心差分。MJX 回放可独立切换。</p>
 <p id="fit"></p>
 <details><summary>查看联合优化的试探参数与损失</summary><pre id="trace"></pre></details>
 <section style="display:flex;flex-wrap:wrap;gap:12px;margin:24px 0"></section>
@@ -91,7 +91,7 @@ async function run(e){
   const elapsed=Math.round(performance.now()-started)
   play()
   const z=rows[2]
-  $('#fit').textContent='棱锥接触 · 四个留出动作平均 RMSE　'+z.cm.toFixed(2)+' cm　·　优化器状态　'+z.status
+  $('#fit').textContent=(z.study!=null?'当前回放 · 24 个新动作平均 RMSE　'+z.study.toFixed(2):'棱锥回放 · 原四个动作平均 RMSE　'+z.cm.toFixed(2))+' cm　·　优化器状态　'+z.status
   $('#trace').textContent=z.history.map(([m,l],i)=>[i+1,m.toFixed(6),l.toFixed(6)].join('    ')).join('\n')
   $('#info').textContent='本次回放　'+p.get('group')+'　'+p.get('speed')+' m/s　'+p.get('angle')+'°　'+p.get('cone')+'　·　请求至首帧绘制 '+elapsed+' ms'
  }catch{$('#info').textContent='推演失败，请检查本地服务'}finally{form.querySelector('button').disabled=false}

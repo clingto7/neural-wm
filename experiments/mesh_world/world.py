@@ -24,14 +24,23 @@ MATERIALS = (0.18, 0.32)
 INITIAL = (0.11, 0.42)
 
 
-def bullet(mu, action):
+def bullet(mu, action, *, hz=HZ, slab=False):
     import pybullet as p
 
     client = p.connect(p.DIRECT)
     try:
         p.setGravity(0, 0, -9.81)
-        p.setTimeStep(1 / HZ)
-        floor = p.createMultiBody(0, p.createCollisionShape(p.GEOM_PLANE))
+        if hz <= 0 or hz % FPS:
+            raise ValueError("simulation rate must be a positive multiple of FPS")
+        p.setTimeStep(1 / hz)
+        if slab:
+            floor = p.createMultiBody(
+                0,
+                p.createCollisionShape(p.GEOM_BOX, halfExtents=[2, 2, 0.05]),
+                basePosition=[0, 0, -0.05],
+            )
+        else:
+            floor = p.createMultiBody(0, p.createCollisionShape(p.GEOM_PLANE))
         body = p.createMultiBody(
             1,
             p.createCollisionShape(p.GEOM_BOX, halfExtents=HALF.tolist()),
@@ -43,8 +52,8 @@ def bullet(mu, action):
             )
         p.resetBaseVelocity(body, [*action, 0])
         poses = []
-        for i in range((N - 1) * HZ // FPS + 1):
-            if i % (HZ // FPS) == 0:
+        for i in range((N - 1) * hz // FPS + 1):
+            if i % (hz // FPS) == 0:
                 x, q = p.getBasePositionAndOrientation(body)
                 poses.append([*x, q[3], *q[:3]])
             p.stepSimulation()
