@@ -76,7 +76,7 @@ def predict(sim,pose,side,theta,actions):
     return [planar(engine.forecast(commands(*stroke(side,a)),theta)[-1]) for a in actions]
 
 
-def plan(root, source=None):
+def plan(root, source=None, *, mesh=False):
     from replay import Estimate
     with (root/"plans.jsonl").open("x") as f:
         for idx,shape in enumerate(SHAPES):
@@ -86,10 +86,15 @@ def plan(root, source=None):
                 goals = {s:predict(sim,np.array([0.,0.,.02,1.,0.,0.,0.]),s,
                                    np.array([.33,0.,0.]),REFERENCE[2:4]) for s in SIDES}
             else:
-                from geometry import Solid
-                asset = json.loads((root/str(idx)/"solid.json").read_text())
-                obj = Solid(**asset["solid"])
-                initial, folder = np.asarray(asset["pose"]), source/shape
+                from geometry import MeshAsset, Solid
+                if mesh:
+                    obj = MeshAsset.load(root/str(idx))
+                    initial = np.array([0.,0.,obj.height/2,1.,0.,0.,0.])
+                else:
+                    asset = json.loads((root/str(idx)/"solid.json").read_text())
+                    obj = Solid(**asset["solid"])
+                    initial = np.asarray(asset["pose"])
+                folder = source/shape
                 sim = Estimate(shape=obj)
                 goals = json.loads((root/str(idx)/"goals.json").read_text())
             for i in range(2):

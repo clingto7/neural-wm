@@ -10,12 +10,12 @@ import nvdiffrast.torch as dr
 
 from protocol import load_episode, FRAMES, SIZE
 from replay import Estimate
-from geometry import solid, surface
+from geometry import MeshAsset, solid, surface
 
 
 def register(episode, shape="T"):
     """Align the top face using RGB pixels, planar area centroid and silhouette."""
-    g = solid(shape)
+    g = shape if isinstance(shape,MeshAsset) else solid(shape)
     rgb = episode.rgb[0].astype(float)
     y, x = np.where(rgb[..., 0] - rgb[..., 2] > 65)
     if len(x) < 100:
@@ -26,8 +26,12 @@ def register(episode, shape="T"):
     plane = cam[:3, 3] + rays * ((g.height-cam[2, 3]) / rays[:, 2:])
     center = plane[:, :2].mean(0)
     # Area-weighted geometric centroid (independent of the hidden mass distribution).
-    f = g.width*g.bar/(g.width*g.bar+g.stem*(g.length-g.bar))
-    centroid = np.array([g.offset*f,(g.length*f-g.bar)/2])
+    if isinstance(g,MeshAsset):
+        boxes = g.boxes
+    else:
+        boxes = np.array([[g.offset,(g.length-g.bar)/2,g.width/2,g.bar/2],
+                          [0.,-g.bar/2,g.stem/2,(g.length-g.bar)/2]])
+    centroid = np.average(boxes[:,:2],axis=0,weights=boxes[:,2]*boxes[:,3])
     best = None
     for degree in range(-180, 180):
         a = np.deg2rad(degree)
@@ -37,8 +41,7 @@ def register(episode, shape="T"):
         def outside(half, offset):
             d = np.abs(local - offset) - half
             return np.sum(np.maximum(d, 0.)**2, axis=1)
-        cost = np.minimum(outside([g.width/2,g.bar/2],[g.offset,(g.length-g.bar)/2]),
-                          outside([g.stem/2,(g.length-g.bar)/2],[0.,-g.bar/2])).mean()
+        cost = np.minimum.reduce([outside(row[2:],row[:2]) for row in boxes]).mean()
         if best is None or cost < best[0]:
             best = cost, np.r_[center - R @ centroid, g.height/2, np.cos(a/2), 0., 0., np.sin(a/2)]
     return best[1]

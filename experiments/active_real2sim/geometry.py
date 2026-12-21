@@ -18,6 +18,19 @@ class Solid:
             raise ValueError("invalid or unsupported two-box solid")
 
 
+@dataclass
+class MeshAsset:
+    vertices: np.ndarray
+    faces: np.ndarray
+    boxes: np.ndarray  # xy centres and half extents, non-overlapping
+    height: float
+
+    @classmethod
+    def load(cls, folder):
+        with np.load(folder/"asset.npz",allow_pickle=False) as d:
+            return cls(d["vertices"],d["faces"],d["boxes"],float(d["height"]))
+
+
 def solid(shape):
     if isinstance(shape,Solid):
         return shape
@@ -25,6 +38,8 @@ def solid(shape):
 
 
 def surface(shape):
+    if isinstance(shape,MeshAsset):
+        return shape.vertices,shape.faces
     g = solid(shape)
     z,y,w,s = g.height/2,g.length/2,g.width/2,g.stem/2
     b,l,r = y-g.bar,g.offset-w,g.offset+w

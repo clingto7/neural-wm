@@ -1,21 +1,34 @@
 """One free T, two slide joints for the pusher. No object actuation."""
 import numpy as np
 import mujoco as mj
-from geometry import solid
+from geometry import MeshAsset, solid
 from protocol import HZ, START
 
 
 def model(mu, com_shift=(0., 0.), *, shape="T"):
     if not np.isfinite(mu) or mu <= 0:
         raise ValueError("expected positive table friction")
-    g = solid(shape)
-    z = g.height/2
-    # Uniform density within each proxy, fixed total mass prior.
-    fraction = g.width*g.bar/(g.width*g.bar + g.stem*(g.length-g.bar))
-    masses = (.16,.12) if isinstance(shape,str) else (.28*fraction,.28*(1-fraction))
+    if isinstance(shape, MeshAsset):
+        z = shape.height/2
+        boxes = shape.boxes
+        names = [f"proxy{i}" for i in range(len(boxes))]
+        areas = np.prod(boxes[:,2:],axis=1)
+        masses = .28*areas/areas.sum()
+    else:
+        g = solid(shape)
+        z = g.height/2
+        names = ["bar","stem"]
+        boxes = [(g.offset,(g.length-g.bar)/2,g.width/2,g.bar/2),
+                 (0.,-g.bar/2,g.stem/2,(g.length-g.bar)/2)]
+        fraction = g.width*g.bar/(g.width*g.bar+g.stem*(g.length-g.bar))
+        masses = (.16,.12) if isinstance(shape,str) else (.28*fraction,.28*(1-fraction))
+    collision = "".join(
+        f'<geom name="{name}" type="box" pos="{x} {y} 0" size="{w} {h} {z}" '
+        f'mass="{mass}" rgba=".9 .35 .1 1"/>'
+        for name,(x,y,w,h),mass in zip(names,boxes,masses))
     pairs = "".join(
         f'<pair geom1="{a}" geom2="{b}" condim="3" friction="{f} {f}"/>'
-        for a, f in (("table", mu), ("tip", .35)) for b in ("bar", "stem")
+        for a, f in (("table", mu), ("tip", .35)) for b in names
     )
     m = mj.MjModel.from_xml_string(f"""
     <mujoco>
@@ -34,8 +47,7 @@ def model(mu, com_shift=(0., 0.), *, shape="T"):
         </body>
         <body name="object" pos="0 0 {z}">
           <freejoint/>
-          <geom name="bar" type="box" pos="{g.offset} {(g.length-g.bar)/2} 0" size="{g.width/2} {g.bar/2} {z}" mass="{masses[0]}" rgba=".9 .35 .1 1"/>
-          <geom name="stem" type="box" pos="0 {-g.bar/2} 0" size="{g.stem/2} {(g.length-g.bar)/2} {z}" mass="{masses[1]}" rgba=".9 .35 .1 1"/>
+          {collision}
         </body>
       </worldbody>
       <contact>{pairs}</contact>

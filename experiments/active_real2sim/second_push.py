@@ -11,8 +11,14 @@ from stability import DENSE
 def disagreement(poses, shape="T"):
     """RMS spread (mm) of T corners around their ensemble mean, all frames."""
     # Quaternion rotations keep the score independent of quaternion sign.
-    from geometry import surface
-    points = surface(shape)[0][[6,5,0,1]]
+    from geometry import MeshAsset, surface
+    if isinstance(shape,MeshAsset):
+        # Four support samples, independent of vertex ordering.
+        xy = shape.vertices[:,:2]
+        directions = np.array([[-1,1],[1,1],[-1,-1],[1,-1]])
+        points = shape.vertices[(xy @ directions.T).argmax(0)]
+    else:
+        points = surface(shape)[0][[6,5,0,1]]
     points[:,2] = 0.
     v = poses[...,None,4:]
     r = 2*np.cross(v, points)
