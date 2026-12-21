@@ -132,9 +132,15 @@ def fit(sims,pose,ref,joints,frames,render):
     return np.array(losses)
 
 
-def decide(sims,ready,pose,goal,belief,probe,asset):
+def cost(pred,goal):
+    return float(np.linalg.norm(error(center(pred,BLOCK),center(goal,BLOCK))/[15,10]))
+
+
+def decide(sims,ready,pose,goal,belief,probe,asset,fine):
     from second_push import disagreement
     options = PROBE if probe else TASK
+    if fine and not probe:
+        options = options + [(x,0.,dy) for x in (-.018,0.,.018) for dy in (.024,.038)]
     choices = []
     for action in options:
         try:
@@ -146,14 +152,14 @@ def decide(sims,ready,pose,goal,belief,probe,asset):
             score = -disagreement(poses,asset)
         else:
             pred = planar(rollout(sims[belief.argmin()],pose,ref)[-1])
-            score = float(np.linalg.norm(error(center(pred,BLOCK),center(goal,BLOCK))/[15,10]))
+            score = cost(pred,goal)
         choices.append((score,action,ref))
     if not choices:
         raise ValueError("no reachable candidates")
     return min(choices,key=lambda item:item[0])
 
 
-def experiment(path,asset_dir,out):
+def experiment(path,asset_dir,out,fine=False):
     import mujoco as mj
     from visual import TopFace
     out.mkdir(exist_ok=False)
@@ -174,8 +180,12 @@ def experiment(path,asset_dir,out):
                     obs = observe(m,d,renderer)
                     render = TopFace(obs,asset)
                     pose = estimate(obs,asset,render)
+                    stop = "budget"
                     for k in range(3):
-                        score,action,ref = decide(sims,ready,pose,goal,belief,k==0,asset)
+                        score,action,ref = decide(sims,ready,pose,goal,belief,k==0,asset,fine)
+                        if fine and k and score>=cost(planar(pose),goal):
+                            stop = "no predicted progress"
+                            break
                         start = round(d.time*1000)
                         frames,joints,tcp,lift = execute(m,d,renderer,ref)
                         peak = max(peak,lift)
@@ -191,11 +201,12 @@ def experiment(path,asset_dir,out):
                                             winner=int(belief.argmin()),observed=planar(pose).tolist(),
                                             tick=round(d.time*1000)))
                         if (e<=[7,7]).all():
+                            stop = "observed goal"
                             break
                 actual = planar(d.qpos[7:])
                 err = error(center(actual,BLOCK),center(goal,BLOCK))
                 home = np.max(abs(d.qpos[:7]-ready))
-                row = dict(tag=tag,weight=weight,mu=mu,initial=initial,goal=goal,steps=history,
+                row = dict(tag=tag,stop=stop,weight=weight,mu=mu,initial=initial,goal=goal,steps=history,
                            actual=actual.tolist(),error=err.tolist(),lift_mm=1000*peak,home_rad=home,
                            success=bool((err<=[7,7]).all() and peak<.01 and home<.01))
                 print(json.dumps(row,allow_nan=False),file=f,flush=True)
@@ -203,4 +214,9 @@ def experiment(path,asset_dir,out):
 
 
 if __name__=="__main__":
-    experiment(*map(Path,sys.argv[1:]))
+    import argparse
+    parser = argparse.ArgumentParser()
+    for name in ("path","asset_dir","out"):
+        parser.add_argument(name,type=Path)
+    parser.add_argument("--fine",action="store_true")
+    experiment(**vars(parser.parse_args()))
