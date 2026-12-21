@@ -6,8 +6,8 @@ from scene import model, initial, drive
 
 
 class Target:
-    def __init__(self, mu):
-        self._model = model(mu)
+    def __init__(self, mu, *, com_shift=(0., 0.)):
+        self._model = model(mu, com_shift)
         self._renderer = mj.Renderer(self._model, height=SIZE, width=SIZE)
         self.reset()
 

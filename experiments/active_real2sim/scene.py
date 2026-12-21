@@ -4,14 +4,14 @@ import mujoco as mj
 from protocol import HZ, START
 
 
-def model(mu):
+def model(mu, com_shift=(0., 0.)):
     if not np.isfinite(mu) or mu <= 0:
         raise ValueError("expected positive table friction")
     pairs = "".join(
         f'<pair geom1="{a}" geom2="{b}" condim="3" friction="{f} {f}"/>'
         for a, f in (("table", mu), ("tip", .35)) for b in ("bar", "stem")
     )
-    return mj.MjModel.from_xml_string(f"""
+    m = mj.MjModel.from_xml_string(f"""
     <mujoco>
       <option timestep="{1/HZ}" iterations="8" cone="pyramidal">
         <flag warmstart="disable"/>
@@ -34,6 +34,12 @@ def model(mu):
       </worldbody>
       <contact>{pairs}</contact>
     </mujoco>""")
+    # Translate the inertial origin relative to the nominal geometric centroid.
+    # Mass, principal moments, body frame and both collision boxes stay fixed.
+    if np.any(com_shift):
+        m.body("object").ipos[:2] += np.asarray(com_shift, dtype=float)
+        mj.mj_setConst(m, mj.MjData(m))
+    return m
 
 
 def initial(m):

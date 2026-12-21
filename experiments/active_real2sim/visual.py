@@ -83,7 +83,8 @@ def objective(episode, sim, render):
         if not grad:
             return loss.item()
         v, = torch.autograd.grad(loss, pose)
-        return loss.item(), float(np.sum(v.cpu().numpy() * dq[FRAMES]))
+        gradient = np.tensordot(v.cpu().numpy(), dq[FRAMES], axes=2)
+        return loss.item(), float(gradient) if gradient.ndim == 0 else gradient
     return value
 
 

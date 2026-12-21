@@ -8,6 +8,13 @@ from scene import drive, model, initial, floor_pairs
 jax.config.update("jax_enable_x64", True)
 
 
+def parameters(value):
+    a = np.asarray(value, dtype=float)
+    if a.shape not in ((), (3,)) or not np.isfinite(a).all() or a.flat[0] <= 0:
+        raise ValueError("expected friction or (friction, dx, dy) in SI")
+    return a
+
+
 class Estimate:
     def __init__(self, pose=None):
         m = model(.25)
@@ -17,9 +24,15 @@ class Estimate:
             self.start = self.start.replace(qpos=self.start.qpos.at[2:].set(pose))
         pair_ids = jnp.asarray(floor_pairs(m))
 
-        def run(mu, data, command, xy, velocity, measured):
+        object_id = m.body("object").id
+
+        def run(params, data, command, xy, velocity, measured):
+            mu = params if params.ndim == 0 else params[0]
             coeff = template.pair_friction.at[pair_ids, :2].set(mu)
             world = template.replace(pair_friction=coeff)
+            if params.ndim:
+                ipos = template.body_ipos.at[object_id, :2].add(params[1:])
+                world = world.replace(body_ipos=ipos)
 
             def step(d, inputs):
                 u, x, v = inputs
@@ -50,18 +63,16 @@ class Estimate:
         return other
 
     def sensitivity(self, motion, mu):
-        """Return full poses and their derivatives w.r.t. table friction after reset."""
-        if motion.tick[0] != 0 or not np.isfinite(mu) or mu <= 0:
+        """Return full poses and their derivatives w.r.t. friction or the three inputs."""
+        if motion.tick[0] != 0:
             raise ValueError("expected reset motion and positive table friction")
-        jac, poses = self._jac(float(mu), self.start, motion.command, motion.xy, motion.velocity)
+        jac, poses = self._jac(parameters(mu), self.start, motion.command, motion.xy, motion.velocity)
         return np.asarray(poses), np.asarray(jac)
 
     def replay(self, motion, mu, *, state=None, measured=True):
-        if not np.isfinite(mu) or mu <= 0:
-            raise ValueError("expected positive table friction")
         data = self.start if state is None else state
         if state is None and motion.tick[0] != 0:
             raise ValueError("continuation requires the previous estimated state")
-        last, poses = self._run(float(mu), data, motion.command, motion.xy,
+        last, poses = self._run(parameters(mu), data, motion.command, motion.xy,
                                 motion.velocity, measured)
         return last, np.asarray(poses)
