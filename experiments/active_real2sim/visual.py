@@ -10,21 +10,22 @@ import nvdiffrast.torch as dr
 
 from protocol import load_episode, FRAMES, SIZE
 from replay import Estimate
+from geometry import bar_x, surface
 
 
-def register(episode):
+def register(episode, shape="T"):
     """Align the top face using RGB pixels, planar area centroid and silhouette."""
     rgb = episode.rgb[0].astype(float)
     y, x = np.where(rgb[..., 0] - rgb[..., 2] > 65)
     if len(x) < 100:
-        raise ValueError("T not visible")
+        raise ValueError("object not visible")
     cam = episode.camera_to_world
     rays = np.column_stack((x+.5, y+.5, np.ones_like(x))) @ np.linalg.inv(episode.K).T
     rays = rays @ cam[:3, :3].T
     plane = cam[:3, 3] + rays * ((.04-cam[2, 3]) / rays[:, 2:])
     center = plane[:, :2].mean(0)
     # Area-weighted geometric centroid (independent of the hidden mass distribution).
-    centroid = np.array([0., (.06*16 - .02*12)/28])
+    centroid = np.array([bar_x(shape)*16/28, (.06*16 - .02*12)/28])
     best = None
     for degree in range(-180, 180):
         a = np.deg2rad(degree)
@@ -32,23 +33,21 @@ def register(episode):
         R = np.array([[c, -s], [s, c]])
         local = (plane[:, :2] - center) @ R + centroid
         def outside(half, offset):
-            d = np.abs(local - [0., offset]) - half
+            d = np.abs(local - offset) - half
             return np.sum(np.maximum(d, 0.)**2, axis=1)
-        cost = np.minimum(outside([.08, .02], .06), outside([.02, .06], -.02)).mean()
+        cost = np.minimum(outside([.08, .02], [bar_x(shape), .06]), outside([.02, .06], [0., -.02])).mean()
         if best is None or cost < best[0]:
             best = cost, np.r_[center - R @ centroid, .02, np.cos(a/2), 0., 0., np.sin(a/2)]
     return best[1]
 
 
 class TopFace:
-    """Visible planar T surface. Optical image origin at top left, pixel-edge K."""
-    def __init__(self, episode):
+    """Visible planar surface. Optical image origin at top left, pixel-edge K."""
+    def __init__(self, episode, shape="T"):
         self.ctx = dr.RasterizeCudaContext()
-        self.faces = torch.tensor([[0,1,2], [0,2,3], [3,2,6], [2,5,6],
-                                   [2,4,5], [7,3,6]], dtype=torch.int32, device="cuda")
-        self.v = torch.tensor([[-2,-8,2], [2,-8,2], [2,4,2], [-2,4,2],
-                               [8,4,2], [8,8,2], [-8,8,2], [-8,4,2]],
-                              device="cuda", dtype=torch.float32) * .01
+        vertices, faces = surface(shape)
+        self.faces = torch.tensor(faces, dtype=torch.int32, device="cuda")
+        self.v = torch.tensor(vertices, device="cuda", dtype=torch.float32)
         self.P = torch.as_tensor(episode.K @ np.linalg.inv(episode.camera_to_world)[:3],
                                  device="cuda", dtype=torch.float32)
 

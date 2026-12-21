@@ -28,8 +28,8 @@ def inverse_shift_matrix(m):
 
 
 class Estimate:
-    def __init__(self, pose=None):
-        m = model(.25)
+    def __init__(self, pose=None, *, shape="T"):
+        m = model(.25,shape=shape)
         template = mjx.put_model(m)
         self.start = mjx.make_data(template).replace(qpos=jnp.asarray(initial(m).qpos))
         if pose is not None:
@@ -72,11 +72,13 @@ class Estimate:
 
         self._jac = jax.jit(jax.jacfwd(trajectory, has_aux=True))
 
-    def at_pose(self, pose):
+    def at_pose(self, pose, *, tool=None):
         """Share compiled functions; only change the visual initial condition."""
         from copy import copy
         other = copy(self)
         other.start = self.start.replace(qpos=self.start.qpos.at[2:].set(pose))
+        if tool is not None:
+            other.start = other.start.replace(qpos=other.start.qpos.at[:2].set(np.asarray(tool)))
         return other
 
     def sensitivity(self, motion, mu):

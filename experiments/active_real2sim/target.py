@@ -1,21 +1,21 @@
 """Native MuJoCo experiment harness. Only the returned Episode is agent data."""
 import mujoco as mj
 import numpy as np
-from protocol import Episode, Motion, HZ, FPS, SIZE, STEPS, commands
+from protocol import START, Episode, Motion, HZ, FPS, SIZE, STEPS, commands
 from scene import model, initial, drive
 
 
 class Target:
-    def __init__(self, mu, *, com_shift=(0., 0.)):
-        self._model = model(mu, com_shift)
+    def __init__(self, mu, *, com_shift=(0., 0.), shape="T"):
+        self._model = model(mu, com_shift, shape=shape)
         self._renderer = mj.Renderer(self._model, height=SIZE, width=SIZE)
         self.reset()
 
     def close(self):
         self._renderer.close()
 
-    def reset(self):
-        self._data = initial(self._model)
+    def reset(self, start=START):
+        self._data = initial(self._model, start)
         self._tick = 0
 
     def _frame(self):

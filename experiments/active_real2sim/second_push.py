@@ -8,10 +8,12 @@ from protocol import FRAMES, START, commands, load_episode
 from stability import DENSE
 
 
-def disagreement(poses):
+def disagreement(poses, shape="T"):
     """RMS spread (mm) of T corners around their ensemble mean, all frames."""
     # Quaternion rotations keep the score independent of quaternion sign.
     points = np.array([[-.08,.08,0], [.08,.08,0], [-.02,-.08,0], [.02,-.08,0]])
+    from geometry import bar_x
+    points[:2,0] += bar_x(shape)
     v = poses[...,None,4:]
     r = 2*np.cross(v, points)
     world = poses[...,None,:3]+points+poses[...,None,3:4]*r+np.cross(v,r)

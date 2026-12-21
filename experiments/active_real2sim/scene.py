@@ -1,10 +1,11 @@
 """One free T, two slide joints for the pusher. No object actuation."""
 import numpy as np
 import mujoco as mj
+from geometry import bar_x
 from protocol import HZ, START
 
 
-def model(mu, com_shift=(0., 0.)):
+def model(mu, com_shift=(0., 0.), *, shape="T"):
     if not np.isfinite(mu) or mu <= 0:
         raise ValueError("expected positive table friction")
     pairs = "".join(
@@ -28,7 +29,7 @@ def model(mu, com_shift=(0., 0.)):
         </body>
         <body name="object" pos="0 0 .02">
           <freejoint/>
-          <geom name="bar" type="box" pos="0 .06 0" size=".08 .02 .02" mass=".16" rgba=".9 .35 .1 1"/>
+          <geom name="bar" type="box" pos="{bar_x(shape)} .06 0" size=".08 .02 .02" mass=".16" rgba=".9 .35 .1 1"/>
           <geom name="stem" type="box" pos="0 -.02 0" size=".02 .06 .02" mass=".12" rgba=".9 .35 .1 1"/>
         </body>
       </worldbody>
@@ -42,9 +43,9 @@ def model(mu, com_shift=(0., 0.)):
     return m
 
 
-def initial(m):
+def initial(m, start=START):
     d = mj.MjData(m)
-    d.qpos[:2] = START
+    d.qpos[:2] = start
     mj.mj_forward(m, d)
     return d
 

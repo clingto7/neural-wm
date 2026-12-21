@@ -42,7 +42,7 @@ def capture(root, cases=V1):
             target.close()
 
 
-def branch(evidence, forecasts, mode, order=()):
+def branch(evidence, forecasts, mode, order=(), *, shape="T"):
     loss = np.zeros(len(DENSE))
     used = []
     steps = []
@@ -55,7 +55,7 @@ def branch(evidence, forecasts, mode, order=()):
                        else np.arange(len(DENSE)))
             for j in OPTIONS:
                 if j not in used:
-                    spread[j] = disagreement(forecasts(j)[indices])
+                    spread[j] = disagreement(forecasts(j)[indices],shape)
             if not np.isfinite(list(spread.values())).all():
                 raise FloatingPointError("invalid spread")
             action = max(spread, key=spread.get)
