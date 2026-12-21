@@ -3,6 +3,7 @@ import jax
 import jax.numpy as jnp
 from mujoco import mjx
 import numpy as np
+import mujoco as mj
 from scene import drive, model, initial, floor_pairs
 
 jax.config.update("jax_enable_x64", True)
@@ -15,6 +16,17 @@ def parameters(value):
     return a
 
 
+def inverse_shift_matrix(m):
+    # Object-frame inverse rotational inertia. The average inverse mass at
+    # the free joint origin contains tr([c]x I^-1 [c]x^T)/3.
+    body = m.body("object")
+    rotation = np.empty(9)
+    mj.mju_quat2Mat(rotation, body.iquat)
+    R = rotation.reshape(3, 3)
+    inv = R @ np.diag(1. / body.inertia) @ R.T
+    return (np.trace(inv)*np.eye(3)-inv)/3.
+
+
 class Estimate:
     def __init__(self, pose=None):
         m = model(.25)
@@ -25,6 +37,8 @@ class Estimate:
         pair_ids = jnp.asarray(floor_pairs(m))
 
         object_id = m.body("object").id
+        offset_matrix = jnp.asarray(inverse_shift_matrix(m))
+        dof = m.body("object").dofadr[0]
 
         def run(params, data, command, xy, velocity, measured):
             mu = params if params.ndim == 0 else params[0]
@@ -32,7 +46,10 @@ class Estimate:
             world = template.replace(pair_friction=coeff)
             if params.ndim:
                 ipos = template.body_ipos.at[object_id, :2].add(params[1:])
-                world = world.replace(body_ipos=ipos)
+                c = ipos[object_id]
+                inv = 1./template.body_mass[object_id] + c @ offset_matrix @ c
+                weights = template.dof_invweight0.at[dof:dof+3].set(inv)
+                world = world.replace(body_ipos=ipos, dof_invweight0=weights)
 
             def step(d, inputs):
                 u, x, v = inputs

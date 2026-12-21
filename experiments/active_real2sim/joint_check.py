@@ -2,7 +2,7 @@
 import numpy as np
 from protocol import DEV
 from target import Target
-from replay import Estimate
+from replay import Estimate, inverse_shift_matrix
 from check import errors
 from scene import model
 
@@ -18,7 +18,9 @@ def check():
             np.testing.assert_array_equal(m.body_inertia, base.body_inertia)
             np.testing.assert_allclose(m.body_ipos[-1,:2]-base.body_ipos[-1,:2], shift)
             np.testing.assert_allclose(m.body_invweight0, base.body_invweight0)
-            np.testing.assert_allclose(m.dof_invweight0, base.dof_invweight0)
+            c = m.body("object").ipos
+            inv = 1./m.body_mass[-1] + c @ inverse_shift_matrix(base) @ c
+            np.testing.assert_allclose(m.dof_invweight0[2:5], inv)
             clip, truth, _ = env._record(DEV["straight"])
             x = np.array([.25, *shift])
             q, g = engine.sensitivity(clip.motion, x)
