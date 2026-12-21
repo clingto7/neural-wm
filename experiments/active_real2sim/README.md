@@ -246,3 +246,37 @@ taskset -c 0-3 ~/ws/.venvs/mesh/bin/python -Bu continuous_push.py "$OUT" ../../.
 ```
 
 8 次连续执行均通过接缝检查。T 成功 2/4，平均终点误差 23.95 mm、9.54°，两次失败均在第一组物性。L 成功 4/4，平均 5.94 mm、0.94°。中途视觉位置误差均值为 T 0.08 mm、L 0.03 mm。合成环境小样本仅检验接口，未比较无中途反馈对照。
+
+## M1.4 · m14-rgbd-v1
+
+本轮先验证合成三视角 RGB-D → 显式建模 → 视觉辨识 → 单推任务。0 为 T，1 为 L，每种静态场景建一次，在两组隐藏物性间复用。rgbd_capture.py 在交互前将推杆移出视野，采集俯视和两张斜视 480×480 RGB、光轴深度（m）、内外参。views.npz 无分割标签、物体形状名或目标状态。假设已标定，桌面为 z=0，物体为橙色、平放、轴对齐、两根等厚正交条拼接，横杆在上且偏移非负。真实质量分布未知，总质量先验 0.28 kg。
+
+rgbd_solid.py 将红蓝差大于 65 的像素反投影，以各视角前景高度 80% 分位数的中位数定位顶面，融合顶面上下 0.6 mm 的点，按边界和悬伸区恢复尺寸。近对称与齐边容差 1.5 mm。输出局部闭合 metric.obj 和含初态的 solid.json。估计端从 solid.json 同源生成顶面三角形和双盒碰撞体，按均匀密度分配质量，再由 RGB 首帧修正位姿。对象编号仅路由录制文件与对应任务。显式模型没有从 raw.glb 提取。
+
+另用现有 mesh_world/reconstruct.py 的 SAM2.1 和 Hunyuan3D 2.1 跑单视图对照。observations.npz 仅含俯视，深度提示分割，单张 RGBA 生成 raw.glb，未做米制配准，未参与任务。固定权重和推理参数见 [mesh_world](../mesh_world/README.md)。两次均有 sam2_video 配置加载为 sam2 的警告，均已输出掩码与 GLB。
+
+复用 m12-multi-v1 的全部探索录像、公开目标、阈值与目标执行环境。三视角静态只取 tick 0，辨识仍用 31 帧视频，执行到 tick 240。沿用 M0.5 环境变量，目录为当前实验目录。
+
+```sh
+set -e
+P="$HOME/ws/.venvs/mesh/bin/python"
+M="$HOME/ws/neural-wm-runs/mesh-v2/models"
+D=../../../m14-rgbd-v1
+export HF_HUB_OFFLINE=1
+taskset -c 0-3 "$P" -Bu rgbd_capture.py "$D"
+for i in 0 1; do
+  taskset -c 0-3 "$P" -Bu ../mesh_world/reconstruct.py sam "$D/$i" --weights "$M/sam"
+  taskset -c 0-3 "$P" -Bu ../mesh_world/reconstruct.py shape "$D/$i" --weights "$M/hy"
+done
+taskset -c 0-3 "$P" -Bu rgbd_solid.py "$D"
+for stage in goals plan execute summary; do
+  taskset -c 0-3 "$P" -Bu reconstructed_task.py "$stage" ../../../m12-multi-v1 "$D"
+done
+```
+
+| 重建对象 | 未校准 | 固定 | 主动 |
+| --- | --- | --- | --- |
+| T | 7/12 | 7/12 | 8/12 |
+| L | 8/12 | 10/12 | 9/12 |
+
+任务与 M1.2 逐项核对，72 个目标一致，42 个指令相同且实际终点相同。所有执行与冻结计划匹配。新旧输入同时改变几何和初始配准。开发集结果不证明一般形状重建、主动探索优势或真机迁移。
