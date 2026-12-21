@@ -32,15 +32,20 @@ def choose(sim, clip, shape, theta, goal):
                 prediction=predictions[idx].tolist())
 
 
-def run(source,out):
+def run(source,out,*,mesh_root=None):
     from replay import Estimate
     from target import Target
-    rows = list(map(json.loads,(source/"plans.jsonl").read_text().splitlines()))
+    from geometry import MeshAsset
+    plans = source if mesh_root is None else mesh_root
+    rows = list(map(json.loads,(plans/"plans.jsonl").read_text().splitlines()))
     validate(rows)
     out.mkdir(exist_ok=False)
     with (out/"runs.jsonl").open("x") as f:
-        for shape in SHAPES:
-            sim = Estimate(shape=shape)
+        for idx,shape in enumerate(SHAPES):
+            # Reference model is confined to generating common benchmark goals.
+            reference = Estimate(shape=shape)
+            obj = shape if mesh_root is None else MeshAsset.load(mesh_root/str(idx))
+            sim = reference if mesh_root is None else Estimate(shape=obj)
             ref = np.array([.33,0.,0.])
             for r in rows:
                 if r["shape"]!=shape:
@@ -55,10 +60,10 @@ def run(source,out):
                         # Reference goal from an independent uncalibrated two-stroke scene.
                         u = np.vstack((commands(START,FIRST),
                                        commands(FIRST[:2],(.028*side,.105,88))))
-                        goal = planar(sim.forecast(u,ref)[-1])
+                        goal = planar(reference.forecast(u,ref)[-1])
                         target.reset()
                         clip,q1,_ = target._record(FIRST)
-                        decision = choose(sim,clip,shape,theta,goal)
+                        decision = choose(sim,clip,obj,theta,goal)
                         next_clip,q2,_ = target._record(decision["action"])
                         np.testing.assert_array_equal(q1[-1],q2[0])
                         np.testing.assert_array_equal(clip.motion.xy[-1],next_clip.motion.xy[0])

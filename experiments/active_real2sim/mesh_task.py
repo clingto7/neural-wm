@@ -18,6 +18,10 @@ if __name__=="__main__":
         plan(root,source,mesh=True)
     elif stage=="execute":
         execute(root,source)
+    elif stage=="feedback":
+        from continuous_push import run, summary as feedback_summary
+        run(source,root/"feedback",mesh_root=root)
+        feedback_summary(root/"feedback")
     elif stage=="summary":
         summary(root)
     else:
