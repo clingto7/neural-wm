@@ -70,12 +70,7 @@ def observed(rgb):
     return ((colors[..., 0] - colors[..., 2]) / 125.).clamp(0, 1)
 
 
-def fit(episode, start, *, engine=None, pose0=None, render=None):
-    if pose0 is None:
-        pose0 = register(episode)
-    sim = Estimate(pose0) if engine is None else engine.at_pose(pose0)
-    if render is None:
-        render = TopFace(episode)
+def objective(episode, sim, render):
     ref = observed(episode.rgb)
     def value(mu, grad=False):
         if grad:
@@ -89,6 +84,16 @@ def fit(episode, start, *, engine=None, pose0=None, render=None):
             return loss.item()
         v, = torch.autograd.grad(loss, pose)
         return loss.item(), float(np.sum(v.cpu().numpy() * dq[FRAMES]))
+    return value
+
+
+def fit(episode, start, *, engine=None, pose0=None, render=None):
+    if pose0 is None:
+        pose0 = register(episode)
+    sim = Estimate(pose0) if engine is None else engine.at_pose(pose0)
+    if render is None:
+        render = TopFace(episode)
+    value = objective(episode, sim, render)
     mu = start
     initial = value(mu)
     trace = [[mu, initial]]
