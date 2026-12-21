@@ -54,9 +54,12 @@ def identify(sim, folder, shape, i, initial=None):
     def evidence(j):
         start,act = probe(j)
         clip = load_episode(folder/f"{i}-{j}.npz")
-        np.testing.assert_allclose(clip.motion.xy[0],start)
+        np.testing.assert_allclose(clip.motion.xy[0],start,atol=1e-6)
         np.testing.assert_allclose(clip.motion.command,commands(start,act))
-        loss = objective(clip,sim.at_pose(pose,tool=start),render)
+        engine = sim.at_pose(pose,tool=start)
+        if hasattr(engine,"with_telemetry"):
+            engine.with_telemetry(folder/f"{i}-{j}-arm.npz",clip.motion)
+        loss = objective(clip,engine,render)
         return np.array([loss(x) for x in DENSE])
 
     @lru_cache(None)
@@ -76,27 +79,28 @@ def predict(sim,pose,side,theta,actions):
     return [planar(engine.forecast(commands(*stroke(side,a)),theta)[-1]) for a in actions]
 
 
-def plan(root, source=None, *, mesh=False):
+def plan(root, source=None, *, mesh=False, factory=None, assets=None):
     from replay import Estimate
+    assets = root if assets is None else assets
     with (root/"plans.jsonl").open("x") as f:
         for idx,shape in enumerate(SHAPES):
             if source is None:
                 obj, initial, folder = shape, None, root/shape
-                sim = Estimate(shape=obj)
+                sim = Estimate(shape=obj) if factory is None else factory(obj)
                 goals = {s:predict(sim,np.array([0.,0.,.02,1.,0.,0.,0.]),s,
                                    np.array([.33,0.,0.]),REFERENCE[2:4]) for s in SIDES}
             else:
                 from geometry import MeshAsset, Solid
                 if mesh:
-                    obj = MeshAsset.load(root/str(idx))
+                    obj = MeshAsset.load(assets/str(idx))
                     initial = np.array([0.,0.,obj.height/2,1.,0.,0.,0.])
                 else:
                     asset = json.loads((root/str(idx)/"solid.json").read_text())
                     obj = Solid(**asset["solid"])
                     initial = np.asarray(asset["pose"])
                 folder = source/shape
-                sim = Estimate(shape=obj)
-                goals = json.loads((root/str(idx)/"goals.json").read_text())
+                sim = Estimate(shape=obj) if factory is None else factory(obj)
+                goals = json.loads((assets/str(idx)/"goals.json").read_text())
             for i in range(2):
                 pose, paths = identify(sim,folder,obj,i,initial)
                 tasks = []

@@ -43,8 +43,8 @@ def configure(xml, path):
     world.insert(0,base)
     # External observation and a wider inspection camera.
     world.find("camera").attrib.update(pos=".39 0 .73",xyaxes="0 1 0 -.73 0 .39")
-    ET.SubElement(world,"camera",name="overview",pos=".72 -1.08 .90",
-                  xyaxes="1.08 .90 0 -.81 .972 1.9764",fovy="42")
+    ET.SubElement(world,"camera",name="overview",pos=".72 -1.08 1.06",
+                  xyaxes="1.08 .90 0 -.81 .972 1.9764",fovy="49")
     actuator = arm.find("actuator")
     for a,kv in zip(actuator,[100,110,90,90,25,25,18]):
         a.attrib.update(kv=str(kv),ctrlrange="-2.6 2.6",ctrllimited="true",forcelimited="true")
@@ -134,7 +134,7 @@ class Panda:
                     for idx in c.geom:
                         if m.geom_type[idx]==mj.mjtGeom.mjGEOM_MESH:
                             unexpected.add(m.body(m.geom_bodyid[idx]).name)
-                if k%(HZ//30)==0:
+                if k%(FRAMES[1]-FRAMES[0])==0:
                     self.renderer.update_scene(d,camera="top")
                     frames.append(self.renderer.render().copy())
                     if wide:
