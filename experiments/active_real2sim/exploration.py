@@ -16,14 +16,22 @@ ACTIONS = (DEV["straight"],) + tuple(
 HELD = ((.024,.033,82), (-.024,.033,82), (.056,.039,110), (-.056,.039,110))
 
 
-def capture(root):
+V1 = ((.19,.007,.011),(.19,-.007,.011),
+                           (.28,.003,-.012),(.28,-.003,-.012),
+                           (.41,.009,-.004),(.41,-.009,-.004))
+# Held actions stay unchanged to isolate generalization over physics.
+V2 = tuple((mu, sign*dx, dy) for mu, dx, dy in (
+    (.18,.004,-.009), (.22,.008,.006), (.26,.006,.014),
+    (.32,.009,-.013), (.36,.002,.003), (.42,.007,-.002))
+    for sign in (1,-1))
+
+
+def capture(root, cases=V1):
     from target import Target
     root.mkdir(exist_ok=False)
     public = root/"public"
     public.mkdir()
-    for i, x in enumerate(((.19,.007,.011),(.19,-.007,.011),
-                           (.28,.003,-.012),(.28,-.003,-.012),
-                           (.41,.009,-.004),(.41,-.009,-.004))):
+    for i, x in enumerate(cases):
         target = Target(x[0], com_shift=x[1:])
         try:
             np.save(root/f"private-{i}.npy", x)
@@ -61,14 +69,14 @@ def branch(evidence, forecasts, mode, order=()):
     return dict(mode=mode, steps=steps)
 
 
-def fit(public, root):
+def fit(public, root, count=N):
     from functools import lru_cache
     from replay import Estimate
     from visual import objective, register, TopFace
     from refine import refine
     sim = Estimate()
     with (root/"fits.jsonl").open("x") as f:
-        for i in range(N):
+        for i in range(count):
             first = load_episode(public/f"{i}-0.npz")
             render = TopFace(first)
             pose = refine(first, register(first), render)
@@ -97,14 +105,14 @@ def fit(public, root):
             print(i, [s["action"] for s in paths[0]["steps"]],flush=True)
 
 
-def evaluate(root):
+def evaluate(root, count=N):
     from replay import Estimate
     from target import Target
     from visual import register, TopFace
     from refine import refine
     from check import errors
     fits = list(map(json.loads,(root/"fits.jsonl").read_text().splitlines()))
-    if [r["case"] for r in fits] != list(range(N)):
+    if [r["case"] for r in fits] != list(range(count)):
         raise ValueError("incomplete fits")
     sim = Estimate()
     with (root/"scores.jsonl").open("x") as f:
@@ -130,10 +138,12 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("stage",choices=("capture","fit","evaluate"))
     p.add_argument("root",type=Path)
+    p.add_argument("--version",choices=("v1","v2"),default="v1")
     args = p.parse_args()
+    cases = V2 if args.version == "v2" else V1
     if args.stage == "capture":
-        capture(args.root)
+        capture(args.root,cases)
     elif args.stage == "fit":
-        fit(args.root/"public",args.root)
+        fit(args.root/"public",args.root,len(cases))
     else:
-        evaluate(args.root)
+        evaluate(args.root,len(cases))
