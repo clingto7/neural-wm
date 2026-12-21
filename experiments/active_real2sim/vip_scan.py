@@ -39,9 +39,15 @@ def scan(path,root):
     root.mkdir(exist_ok=False)
     m = model(.3,shape=BLOCK,configure=lambda xml:rig(xml,path,"bottom",False))
     d,solver = mj.MjData(m),mj.MjData(m)
-    n = 480
     q = ik(m,solver,HOME,[0,-.16,.19])
     d.qpos[:7] = q
+    capture(m,d,q,root)
+
+
+def capture(m,d,q,root):
+    import mujoco as mj
+    solver = mj.MjData(m)
+    n = 480
     frames = []
     x = 0.
     with mj.Renderer(m,height=n,width=n) as renderer:
@@ -67,6 +73,7 @@ def scan(path,root):
                         joints=joints,ticks=ticks)
     np.savez_compressed(root/"observations.npz",rgb=rgb[:1,None],depth=depth[0],
                         k=K,eye=eye[0],camera=R[0])
+    return q
 
 
 if __name__=="__main__":

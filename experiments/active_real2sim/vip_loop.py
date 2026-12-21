@@ -33,10 +33,14 @@ def pose7(initial):
 
 
 def waypoints(pose,action):
-    x,dx,dy = action
+    if len(action)==3:
+        x,dx,dy = action
+        y = -.13
+    else:
+        x,y,dx,dy = action
     a = np.radians(planar(pose)[2])
     R = np.array([[np.cos(a),-np.sin(a)],[np.sin(a),np.cos(a)]])
-    start = pose[:2]+R@[x,-.13]
+    start = pose[:2]+R@[x,y]
     end = start+R@[dx,dy]
     return np.array([READY,[*start,.125],[*start,.025],[*end,.025],[*end,.125],READY])
 
