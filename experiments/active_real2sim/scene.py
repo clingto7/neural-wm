@@ -5,7 +5,7 @@ from geometry import MeshAsset, solid
 from protocol import HZ, START
 
 
-def model(mu, com_shift=(0., 0.), *, shape="T"):
+def model(mu, com_shift=(0., 0.), *, shape="T", configure=None):
     if not np.isfinite(mu) or mu <= 0:
         raise ValueError("expected positive table friction")
     if isinstance(shape, MeshAsset):
@@ -30,7 +30,7 @@ def model(mu, com_shift=(0., 0.), *, shape="T"):
         f'<pair geom1="{a}" geom2="{b}" condim="3" friction="{f} {f}"/>'
         for a, f in (("table", mu), ("tip", .35)) for b in names
     )
-    m = mj.MjModel.from_xml_string(f"""
+    xml = f"""
     <mujoco>
       <option timestep="{1/HZ}" iterations="8" cone="pyramidal">
         <flag warmstart="disable"/>
@@ -51,7 +51,8 @@ def model(mu, com_shift=(0., 0.), *, shape="T"):
         </body>
       </worldbody>
       <contact>{pairs}</contact>
-    </mujoco>""")
+    </mujoco>"""
+    m = mj.MjModel.from_xml_string(xml if configure is None else configure(xml))
     # Translate the inertial origin relative to the nominal geometric centroid.
     # Mass, principal moments, body frame and both collision boxes stay fixed.
     if np.any(com_shift):
