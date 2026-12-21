@@ -116,18 +116,22 @@ def reconstruct(out,models,reuse):
     return MeshAsset.load(out/"asset")
 
 
-def run(path,models,out,reuse,interactive):
+def run(path,models,out,reuse,interactive,trial=None):
     import mujoco as mj
     from visual import TopFace
     out.mkdir()
     weight,mu,_,_ = next(scenes(171))
     goal = np.array([45.,75.,-12.])
+    initial = [0,0,0]
+    if trial:
+        from vip_suite import scenario, align, correct
+        weight,mu,initial,goal = scenario(trial.index)
     m = make(path,BLOCK,weight,mu,False)
     d = mj.MjData(m)
     q = ik(m,mj.MjData(m),HOME,[0,-.16,.19])
-    d.qpos[:7],d.qpos[7:] = q,pose7([0,0,0])
+    d.qpos[:7],d.qpos[7:] = q,pose7(initial)
     q = capture(m,d,q,out)
-    asset = reconstruct(out,models,reuse)
+    asset = align(out,models) if trial else reconstruct(out,models,reuse)
     sims = [make(path,asset,w,f,False) for f,w in HYP]
     ready = ik(sims[0],mj.MjData(sims[0]),HOME,READY)
     bridge = np.vstack((np.linspace(q,ready,151),[ready]*40))
@@ -143,10 +147,16 @@ def run(path,models,out,reuse,interactive):
     with mj.Renderer(m,height=256,width=256) as renderer:
         obs = observe(m,d,renderer)
         render = TopFace(obs,asset)
-        pose = estimate(obs,asset,render)
+        def locate(frame):
+            estimated = estimate(frame,asset,render)
+            return correct(frame,estimated,asset.height) if trial else estimated
+
+        pose = locate(obs)
         for k in range(4):
             bank = task if k else probe
-            if interactive or not k:
+            if trial:
+                choice = trial.choose(sims,ready,pose,goal,bank,belief,k,out)
+            elif interactive or not k:
                 choice = select(sims,ready,pose,goal,bank,belief,k,out,interactive)
             else:
                 if k==1:
@@ -164,7 +174,7 @@ def run(path,models,out,reuse,interactive):
             np.testing.assert_array_equal(frames[-1],obs.rgb[0])
             np.savez_compressed(out/f"push-{k}.npz",rgb=frames,joints=joints,tcp=tcp,
                                 reference=ref,K=obs.K,camera=obs.camera_to_world,start=start)
-            pose = estimate(obs,asset,render)
+            pose = locate(obs)
             history.append(dict(id=i,action=bank[i],loss=loss.tolist(),winner=int(belief.argmin()),
                                 observed=planar(pose).tolist(),tick=round(d.time*1000)))
             if not interactive and (error(center(planar(pose),BLOCK),center(goal,BLOCK))<=[7,7]).all():
@@ -175,6 +185,8 @@ def run(path,models,out,reuse,interactive):
     row = dict(weight=weight,mu=mu,goal=goal.tolist(),steps=history,interactive=interactive,
                actual=actual.tolist(),error=err.tolist(),lift_mm=1000*peak,home_rad=home,
                success=bool((err<=[7,7]).all() and peak<.01 and home<.01))
+    if trial:
+        row.update(index=trial.index,mode=trial.mode,initial=initial)
     (out/"score.json").write_text(json.dumps(row,allow_nan=False))
     print(err,row["success"],[s["id"] for s in history])
 
