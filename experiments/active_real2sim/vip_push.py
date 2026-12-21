@@ -43,7 +43,7 @@ def fixture(xml,location,visible):
     obj = root.find(".//body[@name='object']")
     for geom in obj.findall("geom"):
         geom.set("mass",str(float(geom.get("mass"))/2))
-    x,y = WEIGHTS[location]
+    x,y = WEIGHTS[location] if isinstance(location,str) else location
     ET.SubElement(obj,"geom",type="box",name="weight",size=".015 .015 .0075",
                   pos=f"{x} {y} .0275",mass=".125",contype="0",conaffinity="0",
                   rgba=f".1 .85 .4 {int(visible)}")
