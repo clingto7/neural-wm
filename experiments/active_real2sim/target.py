@@ -24,7 +24,7 @@ class Target:
         return self._renderer.render().copy()
 
     def execute(self, action):
-        episode, _ = self._record(action)
+        episode, _, _ = self._record(action)
         return episode
 
     def _record(self, action):
@@ -33,6 +33,7 @@ class Target:
         u = commands(d.qpos[:2], action)
         tick = self._tick + np.arange(STEPS + 1)
         xy, v, frames, pose = [], [], [], []
+        penetration = 0.
         for i in range(STEPS + 1):
             if i % (HZ // FPS) == 0:
                 frames.append(self._frame())
@@ -42,6 +43,8 @@ class Target:
             if i < STEPS:
                 d.qfrc_applied[:2] = drive(u[i], xy[-1], v[-1])
                 mj.mj_step(m, d)
+                if d.ncon:
+                    penetration = max(penetration, -float(d.contact.dist.min()))
         self._tick += STEPS
         f = SIZE / (2 * np.tan(np.deg2rad(m.cam_fovy[0]) / 2))
         K = np.array([[f, 0, SIZE/2], [0, f, SIZE/2], [0, 0, 1]])
@@ -49,4 +52,4 @@ class Target:
         c2w[:3, :3] = d.cam_xmat[0].reshape(3, 3) @ np.diag([1, -1, -1])
         c2w[:3, 3] = d.cam_xpos[0]
         motion = Motion(tick, u, np.array(xy), np.array(v))
-        return Episode(motion, np.stack(frames), K, c2w), np.stack(pose)
+        return Episode(motion, np.stack(frames), K, c2w), np.stack(pose), penetration

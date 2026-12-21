@@ -24,7 +24,7 @@ def check(out):
     try:
         for name, action in DEV.items():
             target.reset()
-            episode, truth = target._record(action)
+            episode, truth, penetration = target._record(action)
             motion = episode.motion
             assert episode.rgb.shape == (len(FRAMES), SIZE, SIZE, 3)
             assert episode.rgb.dtype == np.uint8 and episode.rgb[0].std() > 5
@@ -33,7 +33,7 @@ def check(out):
             _, command = estimate.replay(motion, mu, measured=False)
             travel = 1000 * np.linalg.norm(truth[-1, :2] - truth[0, :2])
             lag = 1000 * np.max(np.linalg.norm(motion.command-motion.xy[1:], axis=1))
-            report = dict(action=name, travel_mm=travel, lag_mm=lag,
+            report = dict(action=name, travel_mm=travel, penetration_mm=1000*penetration, lag_mm=lag,
                           measured=errors(pred, truth), command=errors(command, truth),
                           wrong_mu=errors(wrong, truth))
             print(json.dumps(report, allow_nan=False), flush=True)
@@ -42,9 +42,18 @@ def check(out):
                 assert travel < 1 and report["measured"]["mm"] < 1
             else:
                 assert travel > 10 and lag > 1
+                assert report["measured"]["mm"] < report["wrong_mu"]["mm"]
+                assert report["measured"]["mm"] < 5
+                assert report["measured"]["deg"] < 2
                 assert not np.array_equal(episode.rgb[0], episode.rgb[-1])
             if out is not None:
-                episode.save(out / (name + ".npz"))
+                path = out / (name + ".npz")
+                episode.save(path)
+                with np.load(path, allow_pickle=False) as record:
+                    assert set(record.files) == {"version", "hz", "tick", "command", "xy",
+                                                 "velocity", "frame_tick", "rgb", "K", "camera_to_world"}
+                    np.testing.assert_array_equal(record["frame_tick"], motion.tick[FRAMES])
+                    np.testing.assert_array_equal(record["rgb"], episode.rgb)
             if name == "straight":
                 follow = target.execute((0., -.1, 120))
                 assert follow.motion.tick[0] == STEPS

@@ -34,6 +34,19 @@ class Estimate:
 
         self._run = jax.jit(run)
 
+        def trajectory(mu, command, xy, velocity):
+            _, poses = run(mu, self.start, command, xy, velocity, True)
+            return poses, poses
+
+        self._jac = jax.jit(jax.jacfwd(trajectory, has_aux=True))
+
+    def sensitivity(self, motion, mu):
+        """Return full poses and their derivatives w.r.t. table friction after reset."""
+        if motion.tick[0] != 0 or not np.isfinite(mu) or mu <= 0:
+            raise ValueError("expected reset motion and positive table friction")
+        jac, poses = self._jac(float(mu), motion.command, motion.xy, motion.velocity)
+        return np.asarray(poses), np.asarray(jac)
+
     def replay(self, motion, mu, *, state=None, measured=True):
         if not np.isfinite(mu) or mu <= 0:
             raise ValueError("expected positive table friction")
