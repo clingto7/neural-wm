@@ -1,13 +1,18 @@
 """One free T, two slide joints for the pusher. No object actuation."""
 import numpy as np
 import mujoco as mj
-from geometry import bar_x
+from geometry import solid
 from protocol import HZ, START
 
 
 def model(mu, com_shift=(0., 0.), *, shape="T"):
     if not np.isfinite(mu) or mu <= 0:
         raise ValueError("expected positive table friction")
+    g = solid(shape)
+    z = g.height/2
+    # Uniform density within each proxy, fixed total mass prior.
+    fraction = g.width*g.bar/(g.width*g.bar + g.stem*(g.length-g.bar))
+    masses = (.16,.12) if isinstance(shape,str) else (.28*fraction,.28*(1-fraction))
     pairs = "".join(
         f'<pair geom1="{a}" geom2="{b}" condim="3" friction="{f} {f}"/>'
         for a, f in (("table", mu), ("tip", .35)) for b in ("bar", "stem")
@@ -27,10 +32,10 @@ def model(mu, com_shift=(0., 0.), *, shape="T"):
           <joint type="slide" axis="0 1 0"/>
           <geom name="tip" type="capsule" size=".012 .012" mass=".25" rgba=".1 .4 .9 1"/>
         </body>
-        <body name="object" pos="0 0 .02">
+        <body name="object" pos="0 0 {z}">
           <freejoint/>
-          <geom name="bar" type="box" pos="{bar_x(shape)} .06 0" size=".08 .02 .02" mass=".16" rgba=".9 .35 .1 1"/>
-          <geom name="stem" type="box" pos="0 -.02 0" size=".02 .06 .02" mass=".12" rgba=".9 .35 .1 1"/>
+          <geom name="bar" type="box" pos="{g.offset} {(g.length-g.bar)/2} 0" size="{g.width/2} {g.bar/2} {z}" mass="{masses[0]}" rgba=".9 .35 .1 1"/>
+          <geom name="stem" type="box" pos="0 {-g.bar/2} 0" size="{g.stem/2} {(g.length-g.bar)/2} {z}" mass="{masses[1]}" rgba=".9 .35 .1 1"/>
         </body>
       </worldbody>
       <contact>{pairs}</contact>

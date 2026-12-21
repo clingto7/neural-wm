@@ -12,7 +12,7 @@ def refine(clip, pose, render):
     def state(x):
         a = (angle+x[2]*.04)/2
         return torch.stack((pose[0]+x[0]*.003, pose[1]+x[1]*.003,
-                            x.new_tensor(.02), a.cos(), x.new_zeros(()),
+                            x.new_tensor(pose[2]), a.cos(), x.new_zeros(()),
                             x.new_zeros(()), a.sin()))
     def objective(x):
         t = torch.tensor(x, device="cuda", dtype=torch.float32, requires_grad=True)
