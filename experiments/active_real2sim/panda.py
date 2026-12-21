@@ -88,9 +88,9 @@ class Panda:
                 renderer.close()
 
     @lru_cache(maxsize=256)
-    def references(self,start,endpoint,duration):
+    def references(self,start,endpoint,duration,seed=None):
         m,d = self.m,self.ik_data
-        q = ik(m,d,HOME,np.r_[start,.025])
+        q = ik(m,d,HOME,np.r_[start,.025]) if seed is None else np.asarray(seed)
         knots = [q]
         for xy in commands(start,(*endpoint,duration))[:duration]:
             q = ik(m,d,q,np.r_[xy,.025])
@@ -98,14 +98,23 @@ class Panda:
         knots.extend([q]*(STEPS-duration))
         return np.stack(knots)
 
-    def simulate(self,start,command,*,pose=None,joints=None,record=False,wide=False):
+    def simulate(self,start,command,*,pose=None,joints=None,record=False,wide=False,
+                 resume=False,initial_arm=None):
         import mujoco as mj
         m,d = self.m,self.d
         duration = int(np.flatnonzero(np.all(command==command[-1],axis=1))[0])+1
-        ref = self.references(tuple(start),tuple(command[-1]),duration)
+        if resume and (initial_arm is not None or pose is not None or joints is not None):
+            raise ValueError("continuation cannot overwrite the target state")
+        seed = tuple(d.qpos[:7]) if resume else (
+            None if initial_arm is None else tuple(initial_arm[:7]))
+        ref = self.references(tuple(start),tuple(command[-1]),duration,seed)
         rates = np.diff(ref,axis=0)*HZ
-        mj.mj_resetData(m,d)
-        d.qpos[:7] = ref[0]
+        if not resume:
+            mj.mj_resetData(m,d)
+            d.qpos[:7] = ref[0]
+            if initial_arm is not None:
+                d.qvel[:7] = initial_arm[7:]
+        tick0 = int(round(d.time*HZ))
         if pose is not None:
             d.qpos[7:] = pose
         poses = np.empty((STEPS+1,7))
@@ -151,7 +160,7 @@ class Panda:
         c2w = np.eye(4)
         c2w[:3,:3] = d.cam_xmat[0].reshape(3,3) @ np.diag([1,-1,-1])
         c2w[:3,3] = d.cam_xpos[0]
-        clip = Episode(Motion(np.arange(STEPS+1),command,xyz[:,:2],vel[:,:2]),
+        clip = Episode(Motion(tick0+np.arange(STEPS+1),command,xyz[:,:2],vel[:,:2]),
                        np.stack(frames),K,c2w)
         tracking = np.linalg.norm(command-xyz[1:,:2],axis=1)
         audit = dict(rms_mm=float(1000*np.sqrt(np.mean(tracking**2))),
