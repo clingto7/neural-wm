@@ -86,6 +86,12 @@ class Estimate:
         jac, poses = self._jac(parameters(mu), self.start, motion.command, motion.xy, motion.velocity)
         return np.asarray(poses), np.asarray(jac)
 
+    def forecast(self, command, theta):
+        """Open-loop proposal from reset. No measured future robot signals."""
+        unused = np.zeros((len(command)+1, 2))
+        _, q = self._run(parameters(theta), self.start, command, unused, unused, False)
+        return np.asarray(q)
+
     def replay(self, motion, mu, *, state=None, measured=True):
         data = self.start if state is None else state
         if state is None and motion.tick[0] != 0:
