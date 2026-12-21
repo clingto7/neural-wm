@@ -112,6 +112,8 @@ def evaluate(root, repair=False):
                     truth = private["q"]
                     mu = float(private["mu"])
                     penetration = float(private["penetration"])
+                if name == "train":
+                    pose = np.asarray(row["pose"])
                 sim = engine.at_pose(pose)
                 ref = observed(clip.rgb).cpu().numpy()
                 data = dict(rgb=clip.rgb, ref=ref)

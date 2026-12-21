@@ -9,7 +9,7 @@ import torch
 from replay import Estimate
 from scene import model, initial
 from protocol import SIZE, load_episode
-from sweep import inputs, demo_file, display
+from sweep import demo_file
 from visual import TopFace
 
 
@@ -30,23 +30,8 @@ def main(root, extra=False):
             if (not extra and i != 0) or row["start"] != .45:
                 continue
             c = row["condition"]
-            if extra and c == "bias" and not (root/demo_file(i,c,"train")).exists():
-                for name in ("train", "east"):
-                    clip, pose = inputs(root/"public", i, name, c)
-                    sim = engine.at_pose(pose)
-                    with np.load(root/f"private-{i}-{name}.npz") as f:
-                        truth = f["q"]
-                    from visual import observed
-                    data = dict(rgb=clip.rgb, ref=observed(clip.rgb).cpu().numpy())
-                    for key in ("start", "estimate"):
-                        _, q = sim.replay(clip.motion, row[key])
-                        data[key] = display(cam, m, d, clip, q)
-                        data[key+"_mask"] = render(torch.tensor(q[::8], device="cuda", dtype=torch.float32)).cpu().numpy()
-                        data[key+"_mm"] = 1000*np.linalg.norm(q[::8,:3]-truth[::8,:3], axis=1)
-                    with (root/demo_file(i,c,name)).open("xb") as f:
-                        np.savez_compressed(f, **data)
-            clip, pose = inputs(root/"public", i, "train", c, render)
-            sim = engine.at_pose(pose)
+            clip = load_episode(root/"public"/f"{i}-train.npz")
+            sim = engine.at_pose(np.asarray(row["pose"]))
             rgb, masks = [], []
             for mu, loss in row["trace"]:
                 _, q = sim.replay(clip.motion, mu)
