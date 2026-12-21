@@ -12,7 +12,7 @@ def scenario(index):
     return w,f,p,np.array([(50,65,-15),(-55,60,12),(42,-50,18)][index],float)
 
 
-def align(root,source):
+def align(root,source,trial):
     import cv2
     import trimesh
     from rgbd_solid import points
@@ -31,6 +31,9 @@ def align(root,source):
     base = MeshAsset.load(source)
     mesh = trimesh.Trimesh(base.vertices,base.faces,process=False)
     asset,info = register(mesh,clouds)
+    if trial.track:
+        from vip_tracker import template
+        trial.reference = template(clouds,asset.height)
     info.update(scan_center=xy,scan_yaw=float(np.degrees(a)))
     (root/"registration.json").write_text(json.dumps(info))
     np.savez_compressed(root/"asset.npz",**vars(asset))
@@ -115,7 +118,8 @@ def request(sims,ready,pose,goal,bank,belief,k,out,remote):
 
 
 class Trial:
-    def __init__(self,index,mode):
+    def __init__(self,index,mode,track=False):
+        self.track = track
         self.index,self.mode = index,mode
 
     def choose(self,sims,ready,pose,goal,bank,belief,k,out):
@@ -145,5 +149,6 @@ if __name__=="__main__":
         p.add_argument(name,type=Path)
     p.add_argument("mode",choices=["dp","linear","agent"])
     p.add_argument("index",type=int,choices=range(3))
+    p.add_argument("--track",action="store_true")
     a = p.parse_args()
-    run(a.path,a.asset,a.out,None,a.mode=="agent",Trial(a.index,a.mode))
+    run(a.path,a.asset,a.out,None,a.mode=="agent",Trial(a.index,a.mode,a.track))

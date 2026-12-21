@@ -10,6 +10,10 @@ from vip_audit import overlap
 
 def audit(root):
     row = json.loads((root/"score.json").read_text())
+    if "mode" in row:
+        from vip_suite import scenario, rank
+        for key,expected in zip(("weight","mu","initial","goal"),scenario(row["index"])):
+            np.testing.assert_allclose(row[key],expected)
     with np.load(root/"views.npz") as scan, np.load(root/"bridge.npz") as bridge:
         np.testing.assert_array_equal(scan["ticks"],[400,1900,4500])
         np.testing.assert_array_equal(scan["joints"][-1],bridge["joints"][0])
@@ -36,8 +40,13 @@ def audit(root):
             with np.load(root/"policy.npz") as p:
                 np.testing.assert_allclose(p["weights"],train(p["samples"]))
                 x = relative(row["steps"][k-1]["observed"],row["goal"])
-                gains = np.r_[x,1.] @ p["weights"]
-                assert gains[list(p["ids"]).index(s["id"])]>0
+                j = list(p["ids"]).index(s["id"])
+                if row.get("mode")=="dp":
+                    V = np.load(root/"values.npy")
+                    assert j in rank(x,p["samples"][:,0],V,4-k)
+                else:
+                    gains = np.r_[x,1.] @ p["weights"]
+                    assert gains[j]>0
         total = total+np.array(s["loss"])
         assert s["winner"]==total.argmin()
     err = error(center(row["actual"],BLOCK),center(row["goal"],BLOCK))
@@ -53,7 +62,7 @@ def audit(root):
             xy = 1000*(cam[:3,3]+ray*(BLOCK.height-cam[2,3])/ray[2])[:2]
         goal = center(row["goal"],BLOCK)
         visual = error(center(s["observed"],BLOCK),goal)
-        print("mesh mm/deg",visual,"mask mm",np.linalg.norm(xy-goal[:2]))
+        print("visual mm/deg",visual,"mask mm",np.linalg.norm(xy-goal[:2]))
     print(root.name,tick,err,overlap(row["actual"],row["goal"]),row["success"])
 
 

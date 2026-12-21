@@ -131,7 +131,7 @@ def run(path,models,out,reuse,interactive,trial=None):
     q = ik(m,mj.MjData(m),HOME,[0,-.16,.19])
     d.qpos[:7],d.qpos[7:] = q,pose7(initial)
     q = capture(m,d,q,out)
-    asset = align(out,models) if trial else reconstruct(out,models,reuse)
+    asset = align(out,models,trial) if trial else reconstruct(out,models,reuse)
     sims = [make(path,asset,w,f,False) for f,w in HYP]
     ready = ik(sims[0],mj.MjData(sims[0]),HOME,READY)
     bridge = np.vstack((np.linspace(q,ready,151),[ready]*40))
@@ -148,6 +148,9 @@ def run(path,models,out,reuse,interactive,trial=None):
         obs = observe(m,d,renderer)
         render = TopFace(obs,asset)
         def locate(frame):
+            if trial and trial.track:
+                from vip_tracker import locate as track_pose
+                return track_pose(frame,asset.height,trial.reference)
             estimated = estimate(frame,asset,render)
             return correct(frame,estimated,asset.height) if trial else estimated
 
@@ -179,6 +182,10 @@ def run(path,models,out,reuse,interactive,trial=None):
                                 observed=planar(pose).tolist(),tick=round(d.time*1000)))
             if not interactive and (error(center(planar(pose),BLOCK),center(goal,BLOCK))<=[7,7]).all():
                 break
+    if trial and interactive:
+        final = dict(done=True,observed=center(planar(pose),BLOCK).round(1).tolist(),
+                     goal=center(goal,BLOCK).round(1).tolist())
+        print("FINAL "+json.dumps(final,allow_nan=False),flush=True)
     actual = planar(d.qpos[7:])
     err = error(center(actual,BLOCK),center(goal,BLOCK))
     home = np.max(abs(d.qpos[:7]-ready))
@@ -186,7 +193,7 @@ def run(path,models,out,reuse,interactive,trial=None):
                actual=actual.tolist(),error=err.tolist(),lift_mm=1000*peak,home_rad=home,
                success=bool((err<=[7,7]).all() and peak<.01 and home<.01))
     if trial:
-        row.update(index=trial.index,mode=trial.mode,initial=initial)
+        row.update(track=trial.track,index=trial.index,mode=trial.mode,initial=initial)
     (out/"score.json").write_text(json.dumps(row,allow_nan=False))
     print(err,row["success"],[s["id"] for s in history])
 
