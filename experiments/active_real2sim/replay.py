@@ -12,7 +12,7 @@ class Estimate:
     def __init__(self):
         m = model(.25)
         template = mjx.put_model(m)
-        self.start = mjx.put_data(m, initial(m))
+        self.start = mjx.make_data(template).replace(qpos=jnp.asarray(initial(m).qpos))
         pair_ids = jnp.asarray(floor_pairs(m))
 
         def run(mu, data, command, xy, velocity, measured):
