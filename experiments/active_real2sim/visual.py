@@ -70,9 +70,12 @@ def observed(rgb):
     return ((colors[..., 0] - colors[..., 2]) / 125.).clamp(0, 1)
 
 
-def fit(episode, start):
-    pose0 = register(episode)
-    sim, render = Estimate(pose0), TopFace(episode)
+def fit(episode, start, *, engine=None, pose0=None, render=None):
+    if pose0 is None:
+        pose0 = register(episode)
+    sim = Estimate(pose0) if engine is None else engine.at_pose(pose0)
+    if render is None:
+        render = TopFace(episode)
     ref = observed(episode.rgb)
     def value(mu, grad=False):
         if grad:
@@ -88,19 +91,22 @@ def fit(episode, start):
         return loss.item(), float(np.sum(v.cpu().numpy() * dq[FRAMES]))
     mu = start
     initial = value(mu)
+    trace = [[mu, initial]]
     for _ in range(10):
         loss, g = value(mu, True)
         if not np.isfinite(g):
             raise FloatingPointError("invalid RGB gradient")
         for step in (.08, .04, .02, .01, .005, .0025):
             candidate = float(np.clip(mu - np.sign(g)*step, .05, .65))
-            if value(candidate) < loss:
+            trial = value(candidate)
+            if trial < loss:
                 mu = candidate
+                trace.append([mu, trial])
                 break
         else:
             break
     return dict(pose=pose0.tolist(), start=start, estimate=mu,
-                initial_loss=initial, final_loss=value(mu))
+                initial_loss=initial, final_loss=value(mu), trace=trace)
 
 
 if __name__ == "__main__":
