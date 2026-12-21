@@ -1,0 +1,52 @@
+"""One free T, two slide joints for the pusher. No object actuation."""
+import numpy as np
+import mujoco as mj
+from protocol import HZ, START
+
+
+def model(mu):
+    if not np.isfinite(mu) or mu <= 0:
+        raise ValueError("expected positive table friction")
+    pairs = "".join(
+        f'<pair geom1="{a}" geom2="{b}" condim="3" friction="{f} {f}"/>'
+        for a, f in (("table", mu), ("tip", .35)) for b in ("bar", "stem")
+    )
+    return mj.MjModel.from_xml_string(f"""
+    <mujoco>
+      <option timestep="{1/HZ}" iterations="8" cone="pyramidal">
+        <flag warmstart="disable"/>
+      </option>
+      <default><geom contype="0" conaffinity="0"/></default>
+      <worldbody>
+        <camera name="top" pos="0 0 .8" fovy="50"/>
+        <light pos="0 0 1" dir="0 0 -1" directional="true" castshadow="false"/>
+        <geom name="table" type="plane" size=".6 .6 .01" rgba=".3 .3 .3 1"/>
+        <body name="tool" pos="0 0 .025">
+          <joint type="slide" axis="1 0 0"/>
+          <joint type="slide" axis="0 1 0"/>
+          <geom name="tip" type="capsule" size=".012 .012" mass=".25" rgba=".1 .4 .9 1"/>
+        </body>
+        <body name="object" pos="0 0 .02">
+          <freejoint/>
+          <geom name="bar" type="box" pos="0 .06 0" size=".08 .02 .02" mass=".16" rgba=".9 .35 .1 1"/>
+          <geom name="stem" type="box" pos="0 -.02 0" size=".02 .06 .02" mass=".12" rgba=".9 .35 .1 1"/>
+        </body>
+      </worldbody>
+      <contact>{pairs}</contact>
+    </mujoco>""")
+
+
+def initial(m):
+    d = mj.MjData(m)
+    d.qpos[:2] = START
+    mj.mj_forward(m, d)
+    return d
+
+
+def drive(command, xy, velocity):
+    return 1800. * (command - xy) - 40. * velocity
+
+
+def floor_pairs(m):
+    table = m.geom("table").id
+    return np.flatnonzero((m.pair_geom1 == table) | (m.pair_geom2 == table))
