@@ -19,3 +19,9 @@ class LoopTest(unittest.TestCase):
 
     def test_stop_preferred_over_overshoot(self):
         self.assertLess(cost([0,111,0],[0,120,0]),cost([0,175,0],[0,120,0]))
+
+    def test_goal_overlap(self):
+        from vip_audit import overlap
+        goal = [12.,-8.,45.]
+        np.testing.assert_allclose(overlap(goal,goal),[1,1])
+        np.testing.assert_allclose(overlap(goal,[400.,0.,0.]),[0,0])
