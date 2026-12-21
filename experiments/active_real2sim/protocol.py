@@ -52,3 +52,15 @@ class Episode:
                                 command=m.command, xy=m.xy, velocity=m.velocity,
                                 frame_tick=m.tick[FRAMES], rgb=self.rgb, K=self.K,
                                 camera_to_world=self.camera_to_world)
+
+
+def load_episode(path):
+    with np.load(path, allow_pickle=False) as r:
+        if str(r["version"]) != "push-t-v1" or int(r["hz"]) != HZ:
+            raise ValueError("unexpected capture format")
+        m = Motion(r["tick"], r["command"], r["xy"], r["velocity"])
+        if not np.array_equal(r["frame_tick"], m.tick[FRAMES]):
+            raise ValueError("camera and telemetry are not aligned")
+        if r["rgb"].shape != (len(FRAMES), SIZE, SIZE, 3) or r["rgb"].dtype != np.uint8:
+            raise ValueError("unexpected camera format")
+        return Episode(m, r["rgb"], r["K"], r["camera_to_world"])

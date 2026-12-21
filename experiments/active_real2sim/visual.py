@@ -1,0 +1,112 @@
+"""M0.3. Calibrated overhead RGB only, known orange T and horizontal support."""
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+import torch
+import torch.nn.functional as F
+import nvdiffrast.torch as dr
+
+from protocol import load_episode, FRAMES, SIZE
+from replay import Estimate
+
+
+def register(episode):
+    """Align the top face using RGB pixels, planar area centroid and silhouette."""
+    rgb = episode.rgb[0].astype(float)
+    y, x = np.where(rgb[..., 0] - rgb[..., 2] > 65)
+    if len(x) < 100:
+        raise ValueError("T not visible")
+    cam = episode.camera_to_world
+    rays = np.column_stack((x+.5, y+.5, np.ones_like(x))) @ np.linalg.inv(episode.K).T
+    rays = rays @ cam[:3, :3].T
+    plane = cam[:3, 3] + rays * ((.04-cam[2, 3]) / rays[:, 2:])
+    center = plane[:, :2].mean(0)
+    # Area-weighted geometric centroid (independent of the hidden mass distribution).
+    centroid = np.array([0., (.06*16 - .02*12)/28])
+    best = None
+    for degree in range(-180, 180):
+        a = np.deg2rad(degree)
+        c, s = np.cos(a), np.sin(a)
+        R = np.array([[c, -s], [s, c]])
+        local = (plane[:, :2] - center) @ R + centroid
+        def outside(half, offset):
+            d = np.abs(local - [0., offset]) - half
+            return np.sum(np.maximum(d, 0.)**2, axis=1)
+        cost = np.minimum(outside([.08, .02], .06), outside([.02, .06], -.02)).mean()
+        if best is None or cost < best[0]:
+            best = cost, np.r_[center - R @ centroid, .02, np.cos(a/2), 0., 0., np.sin(a/2)]
+    return best[1]
+
+
+class TopFace:
+    """Visible planar T surface. Optical image origin at top left, pixel-edge K."""
+    def __init__(self, episode):
+        self.ctx = dr.RasterizeCudaContext()
+        self.faces = torch.tensor([[0,1,2], [0,2,3], [3,2,6], [2,5,6],
+                                   [2,4,5], [7,3,6]], dtype=torch.int32, device="cuda")
+        self.v = torch.tensor([[-2,-8,2], [2,-8,2], [2,4,2], [-2,4,2],
+                               [8,4,2], [8,8,2], [-8,8,2], [-8,4,2]],
+                              device="cuda", dtype=torch.float32) * .01
+        self.P = torch.as_tensor(episode.K @ np.linalg.inv(episode.camera_to_world)[:3],
+                                 device="cuda", dtype=torch.float32)
+
+    def __call__(self, pose):
+        xyz = self.v.expand(len(pose), -1, -1)
+        w, r = pose[:, None, 3:4], pose[:, None, 4:].expand_as(xyz)
+        cross = 2 * torch.cross(r, xyz, dim=-1)
+        points = xyz + w * cross + torch.cross(r, cross, dim=-1) + pose[:, None, :3]
+        x, y, z = (points @ self.P[:, :3].T + self.P[:, 3]).unbind(-1)
+        clip = torch.stack((2*x/SIZE-z, 2*y/SIZE-z, z-.1, z), -1).contiguous()
+        raster, _ = dr.rasterize(self.ctx, clip, self.faces, resolution=[SIZE, SIZE])
+        alpha = (raster[..., 3:] > 0).float()
+        return dr.antialias(alpha, raster, clip, self.faces)[..., 0]
+
+
+def observed(rgb):
+    # Color contrast suppresses the neutral table and blue pusher without labels.
+    colors = torch.as_tensor(rgb, device="cuda", dtype=torch.float32)
+    return ((colors[..., 0] - colors[..., 2]) / 125.).clamp(0, 1)
+
+
+def fit(episode, start):
+    pose0 = register(episode)
+    sim, render = Estimate(pose0), TopFace(episode)
+    ref = observed(episode.rgb)
+    def value(mu, grad=False):
+        if grad:
+            q, dq = sim.sensitivity(episode.motion, mu)
+        else:
+            _, q = sim.replay(episode.motion, mu)
+        pose = torch.tensor(q[FRAMES], device="cuda", dtype=torch.float32, requires_grad=grad)
+        diff = (render(pose) - ref)[:, None]
+        loss = 100 * sum(F.avg_pool2d(diff, k).square().mean() for k in (1, 4, 16))
+        if not grad:
+            return loss.item()
+        v, = torch.autograd.grad(loss, pose)
+        return loss.item(), float(np.sum(v.cpu().numpy() * dq[FRAMES]))
+    mu = start
+    initial = value(mu)
+    for _ in range(10):
+        loss, g = value(mu, True)
+        if not np.isfinite(g):
+            raise FloatingPointError("invalid RGB gradient")
+        for step in (.08, .04, .02, .01, .005, .0025):
+            candidate = float(np.clip(mu - np.sign(g)*step, .05, .65))
+            if value(candidate) < loss:
+                mu = candidate
+                break
+        else:
+            break
+    return dict(pose=pose0.tolist(), start=start, estimate=mu,
+                initial_loss=initial, final_loss=value(mu))
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("clip", type=Path)
+    args = p.parse_args()
+    clip = load_episode(args.clip)
+    for start in (.15, .45):
+        print(json.dumps(fit(clip, start), allow_nan=False), flush=True)

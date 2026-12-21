@@ -9,10 +9,12 @@ jax.config.update("jax_enable_x64", True)
 
 
 class Estimate:
-    def __init__(self):
+    def __init__(self, pose=None):
         m = model(.25)
         template = mjx.put_model(m)
         self.start = mjx.make_data(template).replace(qpos=jnp.asarray(initial(m).qpos))
+        if pose is not None:
+            self.start = self.start.replace(qpos=self.start.qpos.at[2:].set(pose))
         pair_ids = jnp.asarray(floor_pairs(m))
 
         def run(mu, data, command, xy, velocity, measured):
