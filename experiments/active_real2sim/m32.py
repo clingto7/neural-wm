@@ -96,7 +96,7 @@ def model_xml(saved):
     boxes = np.asarray(w["boxes_m"])
     park = np.asarray(origin) + boxes[:, 3:].max(axis=0) + .05
     tool = ET.SubElement(world, "body", name="replay_tool", mocap="true", pos=numbers(park))
-    ET.SubElement(tool, "geom", name="tool", type="sphere", size=".01",
+    ET.SubElement(tool, "geom", name="tool", type="capsule", size=".012 .012",
                   contype="0", conaffinity="0")
     contact = ET.SubElement(model, "contact")
     for i, box in enumerate(boxes):
