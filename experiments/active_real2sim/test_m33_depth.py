@@ -10,11 +10,11 @@ class DepthProtocol(unittest.TestCase):
         from m33_depth import observation
         frame = camera(0)
         depth = np.ones((32, 32), '<f4')
-        depth[0, :6] = [.96, .7, np.nan, np.inf, 0, -1]
+        depth[0, :7] = [.96, .7, np.nan, np.inf, 0, -1, 84.42]
         frame['depth_m'] = packet(depth)
         world = dict(origin_m=[0, 0, 0], boxes_m=[[-.05,-.04,0,.03,.05,.04]])
         obs = observation(world, frame)
-        self.assertEqual(obs['counts'], dict(valid=1019, foreground=1, occluded=1, invalid=4))
+        self.assertEqual(obs['counts'], dict(valid=1018, foreground=1, occluded=1, invalid=5))
         del frame['depth_m']
         self.assertEqual(observation(world, frame)['counts']['invalid'], 1024)
 

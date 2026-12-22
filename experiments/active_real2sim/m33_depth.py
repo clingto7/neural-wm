@@ -19,6 +19,10 @@ def observation(world, frame):
     usable = np.isfinite(d) & (d > 0) & (rays[...,2] < -1e-8)
     d = np.where(usable, d, 0)
     height = eye[2] + rays[...,2]*d - world['origin_m'][2]
+    # No support surface outside the tabletop. Far-plane returns can be
+    # finite and positive, so depth positivity alone cannot detect them.
+    usable &= height >= -.020
+    d = np.where(usable, d, 0)
     occluded = usable & (height > max(b[5] for b in world['boxes_m'])+.012)
     valid = usable & ~occluded
     foreground = valid & (height > .008)
