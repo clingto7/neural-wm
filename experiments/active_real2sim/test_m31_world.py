@@ -63,3 +63,18 @@ class PublicWorld(unittest.TestCase):
         result = self.run_world({'top': top, 'wrist': camera(0)})
         self.assertGreater(result['recovered_cells'], 12)
         self.assertLess(result['min_y_m'], result['intersection_min_y_m']-.018)
+
+
+class OperatorReconstruction(unittest.TestCase):
+    def test_artifacts_for_each_observation_stay_separate(self):
+        from m31_operator import Reconstruction
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            run = Reconstruction(root)
+            state = {"top": camera(0), "wrist": camera(3)}
+            first = run(state)
+            second = run(state)
+            self.assertEqual(first["version"], 1)
+            self.assertEqual(second["version"], 2)
+            self.assertTrue((root/"1"/"world.xml").is_file())
+            self.assertNotIn(directory, str(first))
