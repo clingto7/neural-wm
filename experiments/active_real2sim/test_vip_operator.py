@@ -28,3 +28,11 @@ class BoundaryTests(unittest.TestCase):
         for bad in (dict(x,actual=[1,2,3]),dict(x,weight=0),dict(x,options=[["x"]*7]),
                     dict(x,observed=[0,0,float("nan")]),dict(x,ranking=[{"actual":1}])):
             self.assertFalse(public(bad))
+
+    def test_numeric_output_before_serialization(self):
+        import numpy as np
+        from vip_loop import HYP
+        a = np.array([[1.,2.,3.],[2.,4.,5.]])
+        x = dict(step=0,goal=[1,2,3],observed=[4,5,6],done=False)
+        self.assertTrue(public(dict(x,options=[[1,*a.mean(0).round(2).tolist(),*a.std(0).round(2).tolist()]])))
+        self.assertTrue(public(dict(x,ranking=[[0,.1,*np.round(np.array(HYP[0][1])*1000,1).tolist()]])))

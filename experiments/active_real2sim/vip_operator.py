@@ -59,7 +59,7 @@ class Operator:
                     belief += fit(sims,*args)
                 self.pending.clear()
                 extra = dict(ranking=[[int(j),round(float(belief[j]),7),
-                                       *np.round(np.array(HYP[j][1])*1000,1)]
+                                       *np.round(np.array(HYP[j][1])*1000,1).tolist()]
                                       for j in np.argsort(belief)])
             if op=="simulate":
                 # 0: all hypotheses with short probes. 1/2: task actions.
@@ -76,7 +76,7 @@ class Operator:
                                   for j in models])
                     yaw = np.degrees(np.angle(np.exp(1j*np.radians(a[:,2])).mean()))
                     a[:,2] = yaw+(a[:,2]-yaw+180)%360-180
-                    options.append([i,*a.mean(0).round(2),*a.std(0).round(2)])
+                    options.append([i,*a.mean(0).round(2).tolist(),*a.std(0).round(2).tolist()])
                 extra = dict(options=options)
             if op=="train":
                 folder = out/f"train-{self.seq}"
