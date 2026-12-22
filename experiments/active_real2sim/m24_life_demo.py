@@ -63,7 +63,14 @@ def run(args, audit):
         control = Trajectories(plant, args.budget_s)
         endpoint = Station(sensors, control.settled)
 
+        contact_ticks = 0
+        contact_onsets = 0
+        touching = False
+
         def reset(xy, task):
+            nonlocal contact_ticks, contact_onsets, touching
+            contact_ticks = contact_onsets = 0
+            touching = False
             mj.mj_resetData(m, d)
             d.qpos[:7] = rig.rest
             d.qpos[7:9] = xy
@@ -78,6 +85,12 @@ def run(args, audit):
         tool = m.body("tool").id
 
         def incident():
+            nonlocal contact_ticks, contact_onsets, touching
+            current = any(c.dist <= 0 and set(m.geom_bodyid[c.geom]) == {block, tool}
+                          for c in d.contact)
+            contact_ticks += int(current)
+            contact_onsets += int(current and not touching)
+            touching = current
             q = d.qpos[:7]
             if (not np.isfinite(d.qpos).all() or not plant.in_workspace(q)
                     or np.any(q < plant.limits[:, 0]) or np.any(q > plant.limits[:, 1])):
@@ -99,6 +112,8 @@ def run(args, audit):
         def lifecycle_event(row):
             row.update(time_s=float(d.time), frame=round(d.time / plant.dt))
             if row["event"] in ("end_attempt", "end_exploration"):
+                row.update(tool_object_contact_s=contact_ticks * plant.dt,
+                           tool_object_contact_onsets=contact_onsets)
                 row["object_xyz_m"] = d.qpos[7:10].tolist()
                 row["object_quat_wxyz"] = d.qpos[10:14].tolist()
             if row["event"] == "session":
