@@ -36,6 +36,9 @@ class PhysicsProtocol(unittest.TestCase):
                                                               "tool_restitution": .6})
         saved = json.loads(json.dumps(snapshot(WORLD, belief)))
         root = ET.fromstring(model_xml(saved))
+        tool = root.find(".//geom[@name='tool']")
+        self.assertEqual(tool.get("type"), "capsule")
+        self.assertEqual(list(map(float, tool.get("size").split())), [.012, .012])
         self.assertEqual(root.find(".//geom[@name='table']").get("pos"), "0 0 0.4")
         pairs = {p.get("geom1"): p for p in root.findall("contact/pair")}
         self.assertEqual(float(pairs["tool"].get("friction").split()[0]), .2)
