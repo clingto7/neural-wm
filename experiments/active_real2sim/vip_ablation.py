@@ -31,6 +31,20 @@ def scan_shape(root):
     return fit_t(np.einsum("ni,ij->nj",top-reg["scan_center"],R),height)
 
 
+def match_inertia(model,source):
+    """Keep the contact geometry and swap only the object's rigid-body inertia."""
+    import mujoco as mj
+    dst,src = model.body("object"),source.body("object")
+    np.testing.assert_allclose(dst.mass,src.mass,atol=1e-10)
+    dst.ipos[:] = src.ipos
+    dst.iquat[:] = src.iquat
+    dst.inertia[:] = src.inertia
+    mj.mj_setConst(model,mj.MjData(model))
+    np.testing.assert_allclose(dst.ipos,src.ipos)
+    np.testing.assert_allclose(dst.inertia,src.inertia)
+    return model
+
+
 def evaluate(path,root):
     row = json.loads((root/"score.json").read_text())
     scan = scan_shape(root)
@@ -38,18 +52,22 @@ def evaluate(path,root):
     # The last column and last geometry are privileged offline controls.
     models = [[make(path,g,w,mu,False) for mu,w in HYP+[(row["mu"],row["weight"])]]
               for g in shapes]
+    crossed = [match_inertia(make(path,shapes[i],row["weight"],row["mu"],False),models[1-i][-1])
+               for i in range(2)]
     for k,s in enumerate(row["steps"]):
         with np.load(root/f"forecast-{k}.npz") as f, np.load(root/f"push-{k}.npz") as p:
             pose,ref,joints = f["pose"],f["ref"],p["joints"]
             np.testing.assert_array_equal(ref,p["reference"])
             pred = np.array([[center(planar(rollout(m,pose,ref,joints)[-1]),BLOCK)
                               for m in batch] for batch in models])
+            swapped = [center(planar(rollout(m,pose,ref,joints)[-1]),BLOCK) for m in crossed]
         obs = center(s["observed"],BLOCK)
         diff = pred-obs
         pos = np.linalg.norm(diff[:,:,:2],axis=2)
         yaw = abs((diff[:,:,2]+180)%360-180)
         data = dict(scene=row["index"],step=k,action=s["id"],winner=s["winner"],
                     scan=asdict(scan),pred=pred.tolist(),observed=obs.tolist(),
+                    swapped=np.asarray(swapped).tolist(),
                     position=pos.tolist(),yaw=yaw.tolist())
         print("ABLATION "+json.dumps(data,allow_nan=False),flush=True)
 
