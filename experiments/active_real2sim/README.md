@@ -531,3 +531,23 @@ efcd5dff57918f174a43688553792daa7e9bd221efb8a09fe26c9031f326af28
 0305c048e6495068ec767a9d27575b125b7c0b6fd97e9901bbff734470707a71
 0982e35531a63c369ef0449cc35a524e25051cbdeca6287ac1e34f0181f4d3fc
 ```
+
+### M1.11 离线几何与物性对照
+
+只使用已结束的 M1.10 三场景十段推动，不改变 Agent 观测、策略或任务计分。固定每段视觉初态、实际下发的参考和 100 Hz 实测关节轨迹。用同一台 Panda 在原生 MuJoCo 中回放，和该段结束后的视觉面积中心 (mm)、偏航 (°) 比较。零起始物体速度、估计高度与观测误差仍可能影响回放。
+
+```sh
+set -eo pipefail
+D="$HOME/Documents/tmp/neural-wm-active-real2sim/m20"
+ssh -o ClearAllForwardings=yes radar '
+  cd ~/ws/neural-wm-runs/active-real2sim/code/experiments/active_real2sim &&
+  export JAX_PLATFORMS=cpu MUJOCO_GL=egl OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 &&
+  taskset -c 0-1 ~/ws/.venvs/mesh/bin/python -Bu vip_ablation.py \
+    ~/ws/asid/env/robot/inverse_kinematics/franka/panda.xml \
+    ../../../m20-operator-0 ../../../m20-operator-1 ../../../m20-operator-2' |
+  sed -n 's/^ABLATION //p' > "$D/ablation-cross.jsonl"
+```
+
+3dd7c3e。每段 pred、position、yaw 依次三行，对应原 Mesh 分解代理、腕部顶面点云拟合的对称 T 双盒、参考几何。每行前十列沿用原假设顺序，最后一列用参考摩擦与配重。swapped 两行在参考物性设置下分别为原代理配双盒惯性参数、双盒配原代理惯性参数（质心、主轴及主惯量一起换，总质量一致）。真值仅限离线诊断。双盒使用已知对称 T 拓扑，四个平面尺寸和厚度由腕部点云估计，未从参考几何取尺寸。
+
+十推参考摩擦与配重下，三种几何位置误差中位数为 3.005、0.409、0.392 mm。场景 2 第 1、3 推原代理为 8.257、8.991 mm，仅换惯性参数为 8.229、8.927 mm，仅换碰撞几何为 0.386、0.349 mm。此归因仅适用于这两个接触，其他推动的惯性影响可明显不同。固定当时已选出的模型 ID，排除每个场景首次无辨识推动，余下七推从原代理改成扫描双盒后位置误差全部降低，中位数 4.270 → 1.004 mm，偏航中位数 1.289 → 0.442°。这是同一开发集上事后的结构先验对照，未重做辨识或下游策略评测。
