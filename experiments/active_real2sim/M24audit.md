@@ -69,8 +69,10 @@ and method (one entry per opened deploy, in order, even after interruption).
 Each entry has attempt, observation_seqs (public response request numbers
 available before deploy), artifacts (binding ID to SHA-256, including policy,
 world, tools, permissions and any weights other than "none"), and costs.
-Include simulation_steps and all applicable compute, inference and development
-wall seconds, named with units. For nonzero simulation_steps, simulation_artifact must name a pinned entry
+Include simulation_steps, selection_wall_s, program_wall_s, development_wall_s and
+total_wall_s. Record every pre-deploy observation sequence number in order,
+including prior attempts. Policy, permissions and tools always require nonempty
+artifacts. Costs remain method reports. For nonzero simulation_steps, simulation_artifact must name a pinned entry
 containing the simulation record (config, inputs and results). The attempt links to its frozen binding and target deploy
 line; request/response line numbers index the original observations, actions
 and encoder stream. Rerunning the evaluator verifies the same artifact bytes.

@@ -46,7 +46,9 @@ One private target per session. Expose stdin/stdout only. At the public seam:
 
 - `sense` returns the current sensor packets. Loss of view leaves control with
   the method. `trajectory` accepts the unchanged M2.3 timed waypoints and
-  returns acquired samples on normal completion.
+  returns the public samples acquired up to normal completion or an incident.
+  For interactive profile C, each epoch begins with a ready pair and encoder
+  packet retaining noise and clock offsets. Subsequent samples can lag or drop.
 - `end_exploration` reveals the task and resets to sequence entry one.
   `sense` must acquire a new image before deployment.
 - `deploy` accepts exactly the fields emitted by the example. Bind code,
