@@ -45,7 +45,7 @@ def rotation(angle):
     return torch.stack((c, -s, s, c), -1).reshape(*angle.shape, 2, 2)
 
 
-def clip_loss(world, clip, values, *, weights=None):
+def clip_loss(world, clip, values, *, weights=None, pixels=False):
     """Return scalar loss and frame-aligned local-to-world SE(2) matrices (float64 CPU)."""
     import torch
     tensor = lambda x: torch.as_tensor(x, dtype=torch.float64)
@@ -133,5 +133,7 @@ def clip_loss(world, clip, values, *, weights=None):
     predicted = (origin[2]+height-eye[:,None,2])/ray[:,:,2]
     measured = tensor(np.stack([o['depth'] for o in observations]))
     depth_loss = ((predicted-measured).square()*valid).sum()/valid.sum().clamp_min(1)
+    if pixels:
+        return mask, predicted, target, measured, valid
     return (weights[0]*loss + weights[1]*depth_loss, transforms,
             dict(mask=loss, depth_m2=depth_loss, counts=[o['counts'] for o in observations]))

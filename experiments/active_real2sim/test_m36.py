@@ -35,3 +35,23 @@ class BlindTrial(unittest.TestCase):
         frozen["models"].pop()
         with self.assertRaises(ValueError):
             verify(frozen)
+
+    def test_equal_weight_prediction_not_best_held_fit(self):
+        try:
+            import torch
+        except ImportError:
+            self.skipTest("PyTorch unavailable")
+        from m36_score import predict
+        from test_m33 import PublicSweep
+        from m32 import snapshot, update
+        a = start()
+        b = snapshot(a['world'], update(a['belief'], {'table_friction':1.2}))
+        clip = PublicSweep().clip()
+        with torch.no_grad():
+            result = predict(a,[a,b],clip)
+            rev = predict(a,[b,a],clip)
+        self.assertAlmostEqual(result['multi']['mask'],rev['multi']['mask'])
+        self.assertEqual(result['single'],result['initial'])
+        self.assertNotEqual(result['single'],rev['single'])
+        self.assertLess(result['multi']['mask'],
+                        .5*(result['single']['mask'] + rev['single']['mask']))
