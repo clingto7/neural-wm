@@ -119,6 +119,7 @@ def reconstruct(out,models,reuse):
 def run(path,models,out,reuse,interactive,trial=None):
     import mujoco as mj
     from visual import TopFace
+    controlled = trial is not None and trial.mode=="operator"
     out.mkdir()
     weight,mu,_,_ = next(scenes(171))
     goal = np.array([45.,75.,-12.])
@@ -156,7 +157,7 @@ def run(path,models,out,reuse,interactive,trial=None):
 
         pose = locate(obs)
         for k in range(4):
-            bank = task if k else probe
+            bank = task if k or controlled else probe
             if trial:
                 choice = trial.choose(sims,ready,pose,goal,bank,belief,k,out)
             elif interactive or not k:
@@ -171,18 +172,25 @@ def run(path,models,out,reuse,interactive,trial=None):
             start = round(d.time*1000)
             frames,joints,tcp,lift = execute(m,d,renderer,ref)
             peak = max(peak,lift)
-            loss = fit(sims,pose,ref,joints,frames,render)
-            belief += loss
+            if controlled:
+                trial.pending.append((pose,ref,joints,frames,render))
+                loss = None
+            else:
+                loss = fit(sims,pose,ref,joints,frames,render)
+                belief += loss
             obs = observe(m,d,renderer)
             np.testing.assert_array_equal(frames[-1],obs.rgb[0])
             np.savez_compressed(out/f"push-{k}.npz",rgb=frames,joints=joints,tcp=tcp,
                                 reference=ref,K=obs.K,camera=obs.camera_to_world,start=start)
             pose = locate(obs)
-            history.append(dict(id=i,action=bank[i],loss=loss.tolist(),winner=int(belief.argmin()),
+            history.append(dict(id=i,action=bank[i],loss=None if controlled else loss.tolist(),
+                                winner=int(belief.argmin()) if belief.any() else None,
                                 observed=planar(pose).tolist(),tick=round(d.time*1000)))
             if not interactive and (error(center(planar(pose),BLOCK),center(goal,BLOCK))<=[7,7]).all():
                 break
-    if trial and interactive:
+    if controlled:
+        trial.reply(pose,goal,len(history),done=True)
+    elif trial and interactive:
         final = dict(done=True,observed=center(planar(pose),BLOCK).round(1).tolist(),
                      goal=center(goal,BLOCK).round(1).tolist())
         print("FINAL "+json.dumps(final,allow_nan=False),flush=True)
