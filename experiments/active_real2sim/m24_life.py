@@ -58,14 +58,16 @@ class Lifecycle:
                        binding={k: request[k] for k in sorted(fields)})
             return dict(phase=self.phase, attempt=self.attempt)
         if op == "trajectory" and self.phase in ("exploration", "deployment"):
-            def monitored(t, velocity, encoders):
-                record(t, velocity, encoders)
+            samples = {}
+
+            def monitored():
                 reason = self.incident()
                 if reason:
                     raise Incident(reason)
 
             try:
-                return self.station.trajectory(request, rig, monitored)
+                return self.station.trajectory(request, rig, record, samples=samples,
+                                               after_tick=monitored)
             except Incident as exc:
                 reason = str(exc)
             except RuntimeError as exc:
@@ -75,11 +77,11 @@ class Lifecycle:
             if reason in ("drop", "timeout") and self.phase == "exploration":
                 self.event("end_exploration", reason=reason)
                 self.prepare()
-                return dict(phase=self.phase, task=self.task)
+                return dict(phase=self.phase, task=self.task, samples=samples)
             self.event("end_attempt" if self.phase == "deployment" else "end_exploration",
                        reason=reason)
             self.phase = "rework" if reason in ("drop", "timeout") else "terminated"
-            return dict(phase=self.phase)
+            return dict(phase=self.phase, samples=samples)
         if op == "end_attempt" and self.phase == "deployment":
             if set(request) != {"op", "reason"} or request["reason"] not in ("stopped", "timeout", "aborted"):
                 raise ValueError

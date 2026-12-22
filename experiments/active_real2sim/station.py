@@ -10,8 +10,11 @@ class Station:
         # Only the sensor interface and budgeted trajectory are public.
         return dict(self.sensors.extensions(), trajectory=self.trajectory)
 
-    def trajectory(self, request, rig, record):
-        samples = {key: [] for key in ("encoder", "top", "wrist")}
+    def trajectory(self, request, rig, record, *, samples=None, after_tick=None):
+        # The lifecycle keeps this buffer even if an incident interrupts execution.
+        if samples is None:
+            samples = {}
+        samples.update(encoder=[], top=[], wrist=[])
 
         def sample():
             for key, packet in self.sensors.snapshot().items():
@@ -24,6 +27,8 @@ class Station:
             # Absolute clock keeps sampling independent of command segmentation.
             if round(t * 1000) % 10 == 0:
                 sample()
+            if after_tick is not None:
+                after_tick()
 
         sample()
         reply = self.execute(request, rig, capture)
@@ -48,7 +53,7 @@ def main():
     rig = PandaRig(args.panda)
     device = PandaDevice(rig)
     try:
-        sensors = Sensors(device, args.profile, args.seed)
+        sensors = Sensors(device, args.profile, args.seed, ready_at_reset=True)
         control = Trajectories(PandaPlant(rig), args.budget_s)
         endpoint = Station(sensors, control.settled)
         with args.audit.open("x") as audit:

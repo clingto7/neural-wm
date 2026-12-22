@@ -161,27 +161,50 @@ def verify(audit, manifest, trusted_digest, artifacts, k):
     ledger = json.loads(checked(manifest, trusted_digest))
     report = replay(audit, ledger["target_sha256"], k)
     method = ledger["method"]
-    if not ledger["code_revision"] or len(method) != len(report["attempts"]):
+    revision = ledger.get("code_revision")
+    if (not isinstance(revision, str) or not revision.strip() or not isinstance(method, list)
+            or len(method) != len(report["attempts"])):
         raise ValueError("missing code revision or attempt evidence")
 
     for attempt, entry in zip(report["attempts"], method):
-        observations = {r["seq"] for r in report["requests"] if r.get("observed")
-                        and r["response_line"] < attempt["deploy_line"]}
+        # The public stream is synchronous. Record every observation available
+        # at deployment, including previous attempts, regardless of policy use.
+        observations = [r["seq"] for r in report["requests"] if r.get("observed")
+                        and r["response_line"] < attempt["deploy_line"]]
+        seqs = entry.get("observation_seqs")
+        if (not observations or seqs != observations or any(type(n) is not int for n in seqs)
+                or type(entry.get("attempt")) is not int or entry["attempt"] != attempt["attempt"]):
+            raise ValueError("method observations do not match target")
+
         binding = attempt["binding"]
+        fields = {"policy", "weights", "world", "tools", "permissions", "feedback"}
+        if (set(binding) != fields or binding["feedback"] not in ("closed_loop", "online_estimation")
+                or any(not isinstance(v, str) or not v.strip() for v in binding.values())
+                or any(binding[k] == "none" for k in ("policy", "tools", "permissions"))):
+            raise ValueError("incomplete deployment binding")
         required = {v for key,v in binding.items() if key != "feedback" and v != "none"}
-        if (entry["attempt"] != attempt["attempt"] or not required <= entry["artifacts"].keys()
-                or not set(entry["observation_seqs"]) <= observations):
-            raise ValueError("method evidence does not match target")
-        costs = entry["costs"]
-        if type(costs.get("simulation_steps")) is not int or any(
-                not math.isfinite(v) or v < 0 for v in costs.values()):
+        if not isinstance(entry.get("artifacts"), dict) or not required <= entry["artifacts"].keys():
+            raise ValueError("missing bound artifacts")
+
+        costs = entry.get("costs")
+        timings = {"development_wall_s", "program_wall_s", "selection_wall_s", "total_wall_s"}
+        if (not isinstance(costs, dict) or not timings <= costs.keys()
+                or type(costs.get("simulation_steps")) is not int
+                or any(type(v) not in (int, float) or v < 0 or
+                       (type(v) is float and not math.isfinite(v)) for v in costs.values())
+                or any(costs[k] > costs["total_wall_s"] for k in timings)):
             raise ValueError("invalid method costs")
         if costs["simulation_steps"] and entry.get("simulation_artifact") not in entry["artifacts"]:
             raise ValueError("missing simulation evidence")
         for name, digest in entry["artifacts"].items():
             if name not in artifacts:
                 raise ValueError(f"missing artifact {name}")
-            checked(artifacts[name], digest)
+            # M26 uses the digest itself as the frozen artifact ID. M24
+            # also allows symbolic names such as "policy-v1".
+            if len(name) == 64 and all(c in "0123456789abcdef" for c in name) and name != digest:
+                raise ValueError("artifact digest differs from frozen ID")
+            if not checked(artifacts[name], digest):
+                raise ValueError("empty artifact")
     return dict(report, code_revision=ledger["code_revision"], method=method,
                 ledger_sha256=trusted_digest)
 

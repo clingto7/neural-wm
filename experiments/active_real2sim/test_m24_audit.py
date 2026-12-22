@@ -50,22 +50,64 @@ class AuditTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             audit = root / 'target'
-            audit.write_text('\n'.join(map(json.dumps, trace('region', [(0,'stopped')]))))
-            artifact = root / 'policy'
-            artifact.write_bytes(b'policy v1')
+            rows = trace('region', [(0,'stopped')])
+            binding = dict(policy="1", tools="tools", permissions="permissions",
+                           world="none", weights="none", feedback="closed_loop")
+            rows[3]["lifecycle"]["binding"] = binding
+            rows[3:3] = [dict(seq=seq, event=event, data=data) for seq in (0, 1)
+                         for event, data in [("request", '{"op":"sense"}'),
+                                             ("response", {"encoder": {}})]]
+            files = {name:root/name for name in ("1", "tools", "permissions")}
+            for name, path in files.items():
+                path.write_bytes(name.encode())
+            artifact = files["1"]
             digest = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
             manifest = root / 'ledger'
-            manifest.write_text(json.dumps(dict(target_sha256=digest(audit), code_revision="v1",
-                method=[dict(attempt=1, artifacts={"1":digest(artifact)}, costs={"simulation_steps":0},
-                             observation_seqs=[])])))
+            costs = dict(simulation_steps=0, selection_wall_s=0., program_wall_s=.1,
+                         development_wall_s=.2, total_wall_s=.3)
+            entry = dict(attempt=1, artifacts={k:digest(p) for k,p in files.items()},
+                         costs=costs, observation_seqs=[0, 1])
+
+            def collect(**changes):
+                audit.write_text('\n'.join(map(json.dumps, rows)))
+                manifest.write_text(json.dumps(dict(target_sha256=digest(audit),
+                    code_revision="v1", method=[dict(entry, **changes)])))
+                return verify(audit, manifest, digest(manifest), files, 1)
+
+            # Re-anchor every mutation to exercise collection, not digest failure.
+            for seqs in ([], [0], [False, 1], [0, 1, 1], [0, 2]):
+                with self.subTest(seqs=seqs), self.assertRaisesRegex(ValueError, "observations"):
+                    collect(observation_seqs=seqs)
+            for key in ("policy", "tools", "permissions"):
+                binding[key] = "none"
+                with self.subTest(key=key), self.assertRaisesRegex(ValueError, "binding"):
+                    collect()
+                binding[key] = "1" if key == "policy" else key
+            for bad in (dict(simulation_steps=0), dict(costs, total_wall_s=.01),
+                        dict(costs, program_wall_s=False), dict(costs, selection_wall_s=-1)):
+                with self.subTest(costs=bad), self.assertRaisesRegex(ValueError, "costs"):
+                    collect(costs=bad)
+            with self.assertRaisesRegex(ValueError, "simulation evidence"):
+                collect(costs=dict(costs, simulation_steps=1))
+            with self.assertRaisesRegex(ValueError, "missing bound artifacts"):
+                collect(artifacts={})
+            frozen = digest(artifact)
+            binding["policy"] = frozen
+            files[frozen] = artifact
+            artifact.write_bytes(b"substitute")
+            with self.assertRaisesRegex(ValueError, "frozen ID"):
+                collect(artifacts={k:digest(p) for k,p in files.items()})
+            binding["policy"] = "1"
+            del files[frozen]
+            artifact.write_bytes(b"1")
+            self.assertEqual(collect()['success_at_k'], 1)
             anchor = digest(manifest)
-            self.assertEqual(verify(audit, manifest, anchor, {"1":artifact}, 1)['success_at_k'], 1)
             artifact.write_bytes(b'changed')
             with self.assertRaises(ValueError):
-                verify(audit, manifest, anchor, {"1":artifact}, 1)
+                verify(audit, manifest, anchor, files, 1)
             artifact.unlink()
             with self.assertRaises(OSError):
-                verify(audit, manifest, anchor, {"1":artifact}, 1)
+                verify(audit, manifest, anchor, files, 1)
             manifest.write_text('{}')
             with self.assertRaises(ValueError):
                 verify(audit, manifest, anchor, {}, 1)

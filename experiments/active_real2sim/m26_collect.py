@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import tempfile
 from pathlib import Path
 
 from m24_audit import verify
@@ -15,6 +16,45 @@ def matched(a, b):
         if left["xy_m"] != right["xy_m"]:
             raise ValueError("unmatched reset")
     # A safety termination can leave an arm with fewer resets.
+
+
+def check_execution(rows):
+    """Check trusted runner evidence before accepting each policy action."""
+    deploy = pending = None
+    iterations = 0
+    for row in rows:
+        event, data = row["event"], row["data"]
+        if event == "request" and data["op"] == "deploy":
+            if deploy:
+                raise ValueError("multiple deployments in one M26 trial")
+            deploy = data
+            old = b"one public sense and one validated trajectory or sense per phase"
+            limits = {hashlib.sha256(old).hexdigest():1}
+            for n in range(1,9):
+                rule = f"{n} frozen steps, each public sense then validated trajectory or sense"
+                limits[hashlib.sha256(rule.encode()).hexdigest()] = n
+            if data["permissions"] not in limits:
+                raise ValueError("unknown runtime permissions")
+            limit = limits[data["permissions"]]
+        elif deploy:
+            if event == "code":
+                iterations += 1
+                if (iterations > limit or pending is not None or
+                        hashlib.sha256(data.encode()).hexdigest()!=deploy["policy"]):
+                    raise ValueError("policy changed or exceeded frozen horizon")
+                pending = "output"
+            elif event == "stdout":
+                if pending != "output":
+                    raise ValueError("unbound program output")
+                action = json.loads(data)
+                action.pop("note",None)
+                pending = None if action == {"op":"sense"} else action
+            elif event == "request" and data["op"]=="trajectory":
+                if pending != data:
+                    raise ValueError("trajectory differs from frozen program output")
+                pending = None
+    if pending is not None or (deploy and not iterations):
+        raise ValueError("incomplete frozen execution")
 
 
 def main():
@@ -34,17 +74,22 @@ def main():
         if sealing:
             data = json.loads((run / "method.json").read_bytes())
             data["target_sha256"] = hashlib.sha256(target.read_bytes()).hexdigest()
-            with ledger.open("x") as f:
-                json.dump(data, f)
-            digest = hashlib.sha256(ledger.read_bytes()).hexdigest()
+            raw = json.dumps(data).encode()
+            digest = hashlib.sha256(raw).hexdigest()
         else:
             digest = args.receipt[i]
         files = {p.name: p for p in (run / "artifacts").iterdir()}
-        report = verify(target, ledger, digest, files, 1)
-        manifest = json.loads(ledger.read_bytes())
+        with tempfile.TemporaryDirectory() as tmp:
+            candidate = ledger
+            if sealing:
+                candidate = Path(tmp)/"candidate"
+                candidate.write_bytes(raw)
+            report = verify(target, candidate, digest, files, 1)
+            manifest = json.loads(candidate.read_bytes())
         trace = (run / "trace.jsonl").read_bytes()
         if hashlib.sha256(trace).hexdigest() != manifest["trace_sha256"]:
             raise ValueError("method trace digest mismatch")
+        check_execution(map(json.loads, trace.splitlines()))
         # Compare host and target transcripts, including rejected station calls.
         observed = [(r["event"], r["data"]) for r in map(json.loads, trace.splitlines())
                     if r["event"] in ("request", "reply")]
@@ -62,6 +107,8 @@ def main():
         revisions.append(manifest["code_revision"])
         reports.append(dict(report, mode=manifest["mode"]))
         if sealing:
+            with ledger.open("xb") as f:
+                f.write(raw)
             print(digest)
     if not sealing:
         if (set(modes) not in ({"program", "operator"}, {"program", "captured"})

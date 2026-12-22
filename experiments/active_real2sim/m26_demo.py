@@ -56,7 +56,7 @@ class Operator:
         editor.record = record
         prompt = (m25_operator.PROTOCOL + f"Your role is {role}. Use view to inspect this "
                   "snapshot. Submit one Python program via python_step, then finish the turn. "
-                  "The host executes your final submission once on the current public frame. "
+                  "The host may replay your frozen program on successive public frames. "
                   "You have one action. No delegation. " + self.exploration)
         previous = m25_operator.TASK
         try:
@@ -79,6 +79,7 @@ def main():
     parser.add_argument("--station", required=True, help="parent-supplied radar command")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--source", type=Path, help="frozen UTF-8 program from a prior operator trace")
+    parser.add_argument("--rounds", type=int, default=1, choices=range(1,9))
     parser.add_argument("--private")
     parser.add_argument("--evaluation")
     args = parser.parse_args()
@@ -113,7 +114,7 @@ def main():
                                  model=MODEL if args.mode == "operator" else None,
                                  image=IMAGE if operator else None))
             with process(SSH + [args.station]) as station:
-                trial(station.stdout, station.stdin, record, save, entries, operator)
+                trial(station.stdout, station.stdin, record, save, entries, operator, rounds=args.rounds)
         except Exception as exc:
             record("failure", str(exc))
             raise

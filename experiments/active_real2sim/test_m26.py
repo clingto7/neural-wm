@@ -94,3 +94,18 @@ class ProtocolTest(unittest.TestCase):
             result = subprocess.check_output([sys.executable, "-B", str(Path(__file__).with_name("m26_collect.py")),
                                               "seal", str(root), str(root/"audit")], text=True)
             self.assertEqual(result.strip(), hashlib.sha256((root/"ledger.json").read_bytes()).hexdigest())
+
+class FrozenTest(unittest.TestCase):
+    def test_multistep_binding(self):
+        from m26_collect import check_execution
+        frame = {"encoder": {"joint_rad": [0.] * 7}}
+        replies = [frame, {}, {"phase": "development", "task": "region"},
+                   frame, {"phase": "deployment", "attempt": 1}, frame, {},frame,{}, {"phase":"rework"}]
+        log = []
+        trial(io.StringIO("".join(json.dumps(r)+"\n" for r in replies)),io.StringIO(),
+              lambda e,d: log.append(dict(event=e,data=d)), lambda raw:None, [], rounds=2)
+        check_execution(log)
+        last = [r for r in log if r["event"]=="code"][-1]
+        last["data"] += " "
+        with self.assertRaises(ValueError):
+            check_execution(log)

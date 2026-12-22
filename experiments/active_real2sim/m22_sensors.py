@@ -14,11 +14,12 @@ def reject(request, rig, record):
 
 
 class Sensors:
-    def __init__(self, device, profile="B", seed=22):
+    def __init__(self, device, profile="B", seed=22, *, ready_at_reset=False):
         if profile not in ("ideal", "A", "B", "C"):
             raise ValueError("unknown sensor profile")
         self.device = device
         self.profile = profile
+        self.ready_at_reset = ready_at_reset
         noise, mounting, timing = np.random.SeedSequence(seed).spawn(3)
         self.noise = np.random.default_rng(noise)
         self.timing = np.random.default_rng(timing)
@@ -78,7 +79,11 @@ class Sensors:
         if self.profile == "C":
             for name, sample in frame.items():
                 sample["time_s"] += self.clock[name]
-                if self.timing.random() >= .05:
+                # Interactive endpoints start each epoch with a ready sensor
+                # pair. Keep clock offsets and noise, then resume loss and delay.
+                if self.ready_at_reset and self.last is None:
+                    self.latest[name] = sample
+                elif self.timing.random() >= .05:
                     self.pending.append((t + self.timing.uniform(.001, .008), name, sample))
             for due, name, sample in self.pending:
                 if due <= t and sample["time_s"] > self.latest.get(name, {}).get("time_s", -np.inf):

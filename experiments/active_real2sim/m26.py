@@ -14,7 +14,9 @@ def independent(frame):
     return json.dumps(dict(op="trajectory", level="L0", waypoints=[dict(steps=100, target=target)]))
 
 
-def trial(replies, requests, record, save, entries, operator=None):
+def trial(replies, requests, record, save, entries, operator=None, *, rounds=1):
+    if type(rounds) is not int or not 1 <= rounds <= 8:
+        raise ValueError("invalid frozen feedback horizon")
     start = time.monotonic()
     observations = []
     seq = -1
@@ -84,7 +86,7 @@ def trial(replies, requests, record, save, entries, operator=None):
 
     policy = pin(code)
     tools = pin("m25 Session validation; " + (operator.image if operator else "stdlib independent"))
-    permissions = pin("one public sense and one validated trajectory or sense per phase")
+    permissions = pin(f"{rounds} frozen steps, each public sense then validated trajectory or sense")
     binding = dict(policy=policy, weights="none", world="none", tools=tools,
                    permissions=permissions, feedback="closed_loop")
     costs = dict(simulation_steps=0, selection_wall_s=inference, program_wall_s=compute,
@@ -95,8 +97,11 @@ def trial(replies, requests, record, save, entries, operator=None):
         raise RuntimeError("unexpected deployment acknowledgement")
     entries.append(entry)
     try:
-        result = execute(wire.call({"op": "sense"}), code)
-        if "phase" not in result:
+        for _ in range(rounds):
+            result = execute(wire.call({"op": "sense"}), code)
+            if "phase" in result:
+                break
+        else:
             wire.call({"op": "end_attempt", "reason": "stopped"})
     finally:
         costs.update(program_wall_s=compute, total_wall_s=time.monotonic()-start)

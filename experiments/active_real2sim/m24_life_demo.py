@@ -58,7 +58,7 @@ def run(args, audit):
     m, d = rig.model, rig.data
     device = PandaDevice(rig)
     try:
-        sensors = Sensors(device, args.profile, args.seed)
+        sensors = Sensors(device, args.profile, args.seed, ready_at_reset=True)
         plant = PandaPlant(rig)
         control = Trajectories(plant, args.budget_s)
         endpoint = Station(sensors, control.settled)
@@ -143,7 +143,7 @@ def main():
     server.add_argument("--panda", type=Path, required=True)
     server.add_argument("--task", choices=("pose", "region"), default="pose")
     server.add_argument("--protocol", choices=("main", "auxiliary"), default="main")
-    server.add_argument("--profile", choices=("ideal", "A", "B"), default="B")
+    server.add_argument("--profile", choices=("ideal", "A", "B", "C"), default="B")
     server.add_argument("--seed", type=int, default=24)
     server.add_argument("--budget-s", type=float, default=8.)
     args = parser.parse_args()
