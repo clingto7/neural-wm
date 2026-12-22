@@ -62,3 +62,9 @@ class BlindTrial(unittest.TestCase):
         with patch("m36.subprocess.check_output", side_effect=["a"*40, "b"*40]):
             with self.assertRaises(RuntimeError):
                 provenance("station")
+
+    def test_missing_audit_fails_closed(self):
+        import io
+        from m36_audit import compare
+        with self.assertRaises(ValueError):
+            compare([("request", {"op":"sense"})], io.StringIO())
