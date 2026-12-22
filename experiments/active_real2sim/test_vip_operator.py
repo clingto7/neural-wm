@@ -36,3 +36,50 @@ class BoundaryTests(unittest.TestCase):
         x = dict(step=0,goal=[1,2,3],observed=[4,5,6],done=False)
         self.assertTrue(public(dict(x,options=[[1,*a.mean(0).round(2).tolist(),*a.std(0).round(2).tolist()]])))
         self.assertTrue(public(dict(x,ranking=[[0,.1,*np.round(np.array(HYP[0][1])*1000,1).tolist()]])))
+
+    def test_journal_edit_detected(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from vip_host import Journal
+        from vip_trace import events
+        with TemporaryDirectory() as d:
+            path = Path(d)/"log"
+            with path.open("x") as f:
+                log = Journal(f)
+                log.write("request",{"command":[0,"build",1]})
+                log.write("result",{"step":0})
+            self.assertEqual(len(list(events(path))),2)
+            path.write_text(path.read_text().replace("build","other"))
+            with self.assertRaises(ValueError):
+                list(events(path))
+
+    def test_only_command_crosses_boundary(self):
+        p = dict(tool="push",arguments=dict(seq=1,value=2,reason="untrusted free text"))
+        from vip_host import encode
+        self.assertEqual(encode(command(p,1)),'[1,"push",2]')
+
+    def test_deferred_identification_and_deploy(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import numpy as np
+        from vip_operator import Operator
+        from vip_live import pose7,actions
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"registration.json").write_text('{"footprint_iou":0.8,"proxy_iou":0.9}')
+            stream = ['[0,"build",1]','[1,"identify",0]','[2,"train",1]','[3,"deploy",0]']
+            with patch("builtins.input",side_effect=stream),patch("builtins.print") as output, \
+                 patch("vip_operator.fit",return_value=np.arange(10.)), \
+                 patch("vip_operator.learn",return_value=([7],None)), \
+                 patch("vip_operator.deploy",return_value=(7,"ref")):
+                trial = Operator()
+                trial.pending.append(())
+                chosen = trial.choose(list(range(10)),None,pose7([0,0,0]),[5,7,0],
+                                      actions([.035,.055,.085,.115]),np.zeros(10),0,root)
+                self.assertEqual(chosen,(7,"ref"))
+                replies = [json.loads(c.args[0][4:]) for c in output.call_args_list]
+                self.assertEqual(replies[-1]["policy"],[1,1,7])
+                self.assertEqual(len(replies[1]["ranking"]),10)
+                self.assertFalse(trial.pending)

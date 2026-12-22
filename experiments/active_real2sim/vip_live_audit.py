@@ -19,6 +19,7 @@ def audit(root):
         np.testing.assert_array_equal(scan["joints"][-1],bridge["joints"][0])
         joint,tick = bridge["joints"][-1],int(bridge["end"])
         assert tick==4500+10*(len(bridge["joints"])-1)
+    operator = row.get("mode")=="operator"
     previous,total = None,0
     assert len(row["steps"])<=4
     for k,s in enumerate(row["steps"]):
@@ -31,8 +32,11 @@ def audit(root):
             if previous is not None:
                 np.testing.assert_array_equal(previous,rgb[0])
             previous,joint,tick = rgb[-1],j[-1],s["tick"]
-        bank = actions([.035,.055,.085,.115] if k else [.055])
+        bank = actions([.035,.055,.085,.115] if k or operator else [.055])
         np.testing.assert_allclose(bank[s["id"]],s["action"])
+        if operator:
+            assert s["loss"] is None
+            continue  # Identification is explicitly requested and checked in vip_trace.
         if row["interactive"] or not k:
             packet = json.loads((root/f"request-{k}.json").read_text())
             assert s["id"] in [v[0] for v in packet["options"]]

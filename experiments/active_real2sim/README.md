@@ -457,3 +457,38 @@ python3 -B vip_compare.py "$RUNS" v2 "$BOX"
 | v2 | agent | 6.74 | 0.49 | 1/1 |
 
 v2 三条路线分别在场景 0、2、1 达标。操作员依次提交 10、46、10、25。三组自动策略均选择 10 探测，尚未证明按物性自适应探测的收益。操作员每轮可使用新仿真预测，冻结策略仅刷新视觉状态。结果用于检验流程，不能据此比较方法优劣。追踪仅在当前标定、颜色与静止回位条件下测试。
+
+### M1.9 仅开放实验工具的独立操作员
+
+使用 M1.8 场景 1 和同一 M1.7 资产。初始放置、物性、其他方法选择与评分只在可信端可见。操作员是本机 Codex-spray GPT-6.2 Astra high 的全新临时线程。可信宿主 vip_host.py 持有模型连接和 SSH 子进程。使用 Codex CLI 0.179.0 app-server 实验接口，启动与每轮均指定空 environments，要求 isolatedDynamicTools、ephemeral 和模型名回执。没有向操作员提供终端、文件读写、联网、MCP、子代理、任意 Python 或 SSH。若宿主不确认隔离则中止，无普通会话回退。隔离信任 Codex 运行时、本机宿主和仿真程序；不防拥有宿主权限的用户修改代码或重写整份日志。
+
+控制面只传固定长度的 [递增序号, 操作名, 有界整数]。本机保留每次调用的目的摘要，不把它拼接到命令里。远端独立校验。回复仅允许顶层固定字段、布尔结束标志、步数与有界数值数组。原始 stdout、异常、真值与评分不回传给操作员。操作员仅接收处理后的视觉估计及估计世界计算结果。没有给模型开放任意建模和训练代码。
+
+| 操作 | 可选值及语义 |
+| --- | --- |
+| build | 首次调用，0 用网格朝向和可见中心，1 用扫描模板。都复用已有生成网格并重新配准 |
+| simulate | 0 用十个假设评估短推，1 用当前最佳假设评估全动作，2 用前三假设评估全动作。辨识前按固定先验顺序 |
+| identify | 0 重放所有尚未处理的已执行片段，按视觉损失更新模型排名 |
+| train | 1 单步或 3 三步，基于当前最佳模型训练。返回样本数和第一步建议 |
+| push / deploy | 指定 0–47 或部署已训练策略一步。两者合计至多四推，无强制探测或自动辨识 |
+| stop | 0 提前结束。达到四推自动结束 |
+
+预算 20 次调用，第 20 次只可 stop。任务成功阈值同 M1.8。每次回合选择一个新的本地日志路径与远端输出目录。以下从 Mac 本目录运行，要求已登录指定配置，服务器已检出相应版本。用受管终端运行，保留退出时打印的日志尾摘要作独立核对。完成后下载输出再离线审计。
+
+```sh
+export CODEX_HOME=/Users/m1zu/.codex-spray
+D="$HOME/Documents/tmp/neural-wm-active-real2sim/m19"
+mkdir -p "$D"
+python3 -Bu vip_host.py "$D/trace-v3.jsonl" ssh -o ClearAllForwardings=yes radar '
+  cd ~/ws/neural-wm-runs/active-real2sim/code/experiments/active_real2sim &&
+  export JAX_PLATFORMS=cpu CUDA_VISIBLE_DEVICES=0 MUJOCO_GL=egl OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 HF_HUB_OFFLINE=1 &&
+  taskset -c 0-2 ~/ws/.venvs/mesh/bin/python -Bu vip_operator.py \
+    ~/ws/asid/env/robot/inverse_kinematics/franka/panda.xml \
+    ../../../m17-live-v1/asset ../../../m19-operator-v3'
+scp -o ClearAllForwardings=yes -qr radar:ws/neural-wm-runs/active-real2sim/m19-operator-v3 "$D/"
+python3 -B vip_trace.py "$D/trace-v3.jsonl" "$D/m19-operator-v3"
+```
+
+时间戳为 UTC。日志逐行落盘，包含启动配置、有效请求及简短目的、完整公开结果、操作员对外消息、完成或异常标记。采用 SHA-256 前序摘要链，不是数字签名。无效调用不执行，异常标记只记类型。后验核对动作编号、观测、关节与 RGB 时间接缝、训练产物和计分。实验中的建场与视觉拟合结果依赖具体渲染环境，重跑不保证相同的模型决策。
+
+2026-12-22，v1 的 NumPy 标量被回复校验器拒绝，v2 指向不存在的资产，两次均在实际推动前中止。v3 使用 f963fa9 和 m17-live-v1/asset。隔离操作员发出 13 次调用，扫描模板、四次模拟、三次辨识、一次三步训练、一次策略部署与三次直接选推。动作 10、37、46、13。最终中心误差 17.44 mm、偏航误差 3.51°，未达标。末推前三模型平均预测与实测视觉中心相距 12.14 mm，模型间 x/y 标准差为 0.04/0.52 mm。这是一次预测分歧小但执行偏差大的观测，尚不能确定偏差来源。日志尾摘要为 `6e6a521732bdd266c73b29cddf3f65377b97ebe6f1d3207cc45620744f2d93f1`。
