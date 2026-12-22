@@ -492,3 +492,24 @@ python3 -B vip_trace.py "$D/trace-v3.jsonl" "$D/m19-operator-v3"
 时间戳为 UTC。日志逐行落盘，包含启动配置、有效请求及简短目的、完整公开结果、操作员对外消息、完成或异常标记。采用 SHA-256 前序摘要链，不是数字签名。无效调用不执行，异常标记只记类型。后验核对动作编号、观测、关节与 RGB 时间接缝、训练产物和计分。实验中的建场与视觉拟合结果依赖具体渲染环境，重跑不保证相同的模型决策。
 
 2026-12-22，v1 的 NumPy 标量被回复校验器拒绝，v2 指向不存在的资产，两次均在实际推动前中止。v3 使用 f963fa9 和 m17-live-v1/asset。隔离操作员发出 13 次调用，扫描模板、四次模拟、三次辨识、一次三步训练、一次策略部署与三次直接选推。动作 10、37、46、13。最终中心误差 17.44 mm、偏航误差 3.51°，未达标。末推前三模型平均预测与实测视觉中心相距 12.14 mm，模型间 x/y 标准差为 0.04/0.52 mm。这是一次预测分歧小但执行偏差大的观测，尚不能确定偏差来源。日志尾摘要为 `6e6a521732bdd266c73b29cddf3f65377b97ebe6f1d3207cc45620744f2d93f1`。
+
+### M1.10 三场景独立操作与事前预测检查
+
+沿用 M1.8 三个场景及 M1.9 权限、模型与预算。每次启动全新的隔离线程，仿真端固定场景编号，不传入操作员上下文。新增可选调用 check(0)，只返回最近一次已完成推动的视觉观测减事前预测，按推动前损失排序，含十个模型的中心 x、y (mm) 及偏航差 (°)。不更新辨识排名，不额外执行动作。首次辨识前按固定假设顺序，前三个并非拟合结果。每次执行前在私有目录保存 forecast-k.npz，固定视觉初态、实际下发的关节参考、动作编号、损失、模型顺序和十个预测终点。该记录不能由 Agent 读写。
+
+使用 M1.9 的本机启动命令，D 改为 $HOME/Documents/tmp/neural-wm-active-real2sim/m20，每个 i=0,1,2 分别使用 trace-i.jsonl，仿真末尾改为 `../../../m17-live-v1/asset ../../../m20-operator-i --scene i`，i 替换为整数。按编号使用独立 CPU 核。三次全部完成后下载 m20-operator-i 目录。运行以下离线诊断，复用同一 Panda 路径和 Python 环境。输出目录及文件应为新路径。
+
+```sh
+set -eo pipefail
+for i in 0 1 2; do
+  ssh -o ClearAllForwardings=yes radar "
+    cd ~/ws/neural-wm-runs/active-real2sim/code/experiments/active_real2sim &&
+    export JAX_PLATFORMS=cpu MUJOCO_GL=egl OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 &&
+    taskset -c 0 ~/ws/.venvs/mesh/bin/python -Bu vip_measured.py \
+      ~/ws/asid/env/robot/inverse_kinematics/franka/panda.xml ../../../m20-operator-$i" |
+    sed -n 's/^REPLAY //p' > "$D/replay-$i.jsonl"
+done
+python3 -B vip_forecast.py "$D"
+```
+
+vip_forecast 逐推输出推动前排名前三和全部十个模型的四个量，均为 mm。依次为平均预测终点至后续视觉观测的距离、预测终点相对均值的均方根距离、事后最近的单个模型误差、沿均值误差方向的最小非负分离距离。最后一个量给出任意非负归一化加权平均预测误差的下界。此处 7 mm 用作与任务同尺度的诊断阈值。运动预测以视觉观测为参照，任务成功用离线真值另算。已执行动作存在选择偏差，测量回放只是事后对照，不提供给操作员。

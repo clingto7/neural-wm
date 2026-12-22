@@ -95,3 +95,11 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(pred[0,2],179.)
         with self.assertRaises(ValueError):
             command(dict(tool="check",arguments=dict(seq=2,value=1,reason="test")),2)
+
+    def test_shared_bias_not_just_inter_model_spread(self):
+        import numpy as np
+        from vip_forecast import metrics
+        a = np.array([[10.,-1.,0.],[10.,1.,0.]])
+        np.testing.assert_allclose(metrics(a,np.zeros(3)),[10.,1.,np.sqrt(101),10.])
+        b = np.array([[8.,0.,0.],[-8.,0.,0.]])
+        np.testing.assert_allclose(metrics(b,np.zeros(3)),[0.,8.,8.,0.])

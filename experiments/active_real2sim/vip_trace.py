@@ -34,7 +34,14 @@ def verify(path,root):
     assert cfg["isolatedDynamicTools"] and cfg["ephemeral"] and cfg["environments"]==[]
     assert cfg["sandbox"]=="read-only" and cfg["approvalPolicy"]=="never"
     from vip_host import specs
-    assert cfg["dynamicTools"]==specs()
+    tools = specs()
+    current = cfg["dynamicTools"]==tools
+    assert current or cfg["dynamicTools"]==[t for t in tools if t["name"]!="check"]
+    last_obs = None
+    last_errors = None
+    losses = np.zeros(10)
+    if current:
+        assert len(list(root.glob("forecast-*.npz")))==len(row["steps"])
     seq = k = 0
     pending = None
     done = complete = False
@@ -53,6 +60,7 @@ def verify(path,root):
             assert pending is None and data["reason"].strip()
             i,op,v = data["command"]
             assert i==seq<BUDGET and valid(op,v) and (seq==0)==(op=="build")
+            assert current or op!="check"
             pending = op
             print(i,op,v,data["reason"])
             continue
@@ -60,6 +68,14 @@ def verify(path,root):
         if "ranking" in data:
             assert op=="identify"
             winner = data["ranking"][0][0]
+            ranking = data["ranking"]
+            assert sorted(x[0] for x in ranking)==list(range(10))
+            for j,loss,_,_ in ranking:
+                losses[j] = loss
+        if "residuals" in data:
+            assert current and op=="check" and k and data["residuals"]==last_errors
+        if op=="check" and k:
+            assert "residuals" in data
         if "options" in data:
             assert op=="simulate"
         if "scan" in data:
@@ -82,6 +98,17 @@ def verify(path,root):
                 assert recommendation==s["id"]
             recommendation = None
             assert s["winner"]==winner
+            if current:
+                from vip_operator import residuals
+                from vip_loop import planar
+                with np.load(root/f"forecast-{k}.npz") as f, np.load(root/f"push-{k}.npz") as push:
+                    assert int(f["action"])==s["id"] and f["pred"].shape==(10,3)
+                    assert np.isfinite(f["pred"]).all()
+                    np.testing.assert_array_equal(f["ref"],push["reference"])
+                    np.testing.assert_array_equal(f["order"],np.argsort(f["belief"]))
+                    np.testing.assert_allclose(f["belief"],losses,atol=5.1e-8,rtol=0)
+                    np.testing.assert_allclose(center(planar(f["pose"]),BLOCK),last_obs,atol=.0051)
+                    last_errors = residuals(center(s["observed"],BLOCK),f["pred"],f["order"])
             k += 1
         else:
             assert op not in ("push","deploy") or "error" in data
@@ -89,6 +116,7 @@ def verify(path,root):
         np.testing.assert_allclose(data["goal"],center(row["goal"],BLOCK),atol=.0051)
         if k:
             np.testing.assert_allclose(data["observed"],center(row["steps"][k-1]["observed"],BLOCK),atol=.0051)
+        last_obs = data["observed"]
         done = data["done"]
         pending = None
         seq += 1
