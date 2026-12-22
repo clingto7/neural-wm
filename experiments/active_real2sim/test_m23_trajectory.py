@@ -78,3 +78,15 @@ class TrajectoryProtocol(unittest.TestCase):
         self.assertEqual(replies[:3], [{"error":"invalid_request"}]*3)
         self.assertEqual(samples, [])
         self.assertEqual(replies[3]["time_s"], 0.)
+
+    def test_settling_consumes_ticks_and_cannot_exceed_budget(self):
+        for budget, expected in ((.5, .21), (.15, .15)):
+            rig = Plant()
+            rig.at_rest = lambda: rig.t >= .16
+            log = []
+            controller = Trajectories(rig, budget)
+            reply = controller.settled(move("L0", 1, [0.]*7), rig,
+                                       lambda t, *_: log.append(t))
+            self.assertAlmostEqual(reply["elapsed_target_s"], expected)
+            self.assertAlmostEqual(log[-1], expected)
+            self.assertAlmostEqual(rig.t, expected)

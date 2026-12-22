@@ -34,7 +34,10 @@ class Trajectories:
         rig.jog(request["delta_rad"], sampled)
         return {"ok": True}
 
-    def trajectory(self, request, rig, record):
+    def settled(self, request, rig, record):
+        return self.trajectory(request, rig, record, settle=True)
+
+    def trajectory(self, request, rig, record, *, settle=False):
         if set(request) != {"op", "level", "waypoints"} or request["level"] not in ("L0", "L1"):
             raise ValueError
         level = request["level"]
@@ -81,17 +84,32 @@ class Trajectories:
         for steps, begin, end in knots:
             for k in range(1, steps + 1):
                 ref = begin + (end - begin) * (k / steps)
-                _, q = self.plant.encoders()
-                velocity = np.clip(35 * (ref - q), -1., 1.)
-                self.plant.step(velocity)
-                t, q = self.plant.encoders()
-                record(t, velocity.tolist(), q.tolist())
-                if self.callback is not None:
-                    self.callback(rig)
-                within_limits = (self.plant.limits[:, 0] <= q) & (q <= self.plant.limits[:, 1])
-                if not np.all(within_limits) or not self.plant.in_workspace(q):
-                    raise RuntimeError("measured arm outside envelope")
+                self._tick(ref, rig, record)
+        if settle:
+            # Check only at fixed intervals. Waiting uses the same clock, audit
+            # and safety checks as commanded motion, including a partial final interval.
+            interval = max(1, round(.1 / self.plant.dt))
+            while self.fits(1):
+                for _ in range(interval):
+                    if not self.fits(1):
+                        break
+                    self._tick(end, rig, record)
+                if self.plant.at_rest():
+                    break
+        t, _ = self.plant.encoders()
         return {"ok": True, "elapsed_target_s": t - self.start_s}
+
+    def _tick(self, ref, rig, record):
+        _, q = self.plant.encoders()
+        velocity = np.clip(35 * (ref - q), -1., 1.)
+        self.plant.step(velocity)
+        t, q = self.plant.encoders()
+        record(t, velocity.tolist(), q.tolist())
+        if self.callback is not None:
+            self.callback(rig)
+        within_limits = (self.plant.limits[:, 0] <= q) & (q <= self.plant.limits[:, 1])
+        if not np.all(within_limits) or not self.plant.in_workspace(q):
+            raise RuntimeError("measured arm outside envelope")
 
 
 class PandaPlant:
@@ -127,3 +145,11 @@ class PandaPlant:
         d.qfrc_applied[:7] = d.qfrc_bias[:7]
         self.mj.mj_step2(m, d)
         self.mj.mj_forward(m, d)
+
+
+    def at_rest(self):
+        # Private termination check, never returned as a client measurement.
+        velocities = self.rig.data.qvel
+        return (np.max(np.abs(velocities[:7])) < .01
+                and np.linalg.norm(velocities[7:10]) < .001
+                and np.linalg.norm(velocities[10:13]) < .01)

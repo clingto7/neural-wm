@@ -50,7 +50,7 @@ def main():
     try:
         sensors = Sensors(device, args.profile, args.seed)
         control = Trajectories(PandaPlant(rig), args.budget_s)
-        endpoint = Station(sensors, control.trajectory)
+        endpoint = Station(sensors, control.settled)
         with args.audit.open("x") as audit:
             serve(rig, sys.stdin, sys.stdout, audit, extensions=endpoint.extensions())
     finally:
