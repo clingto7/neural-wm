@@ -30,3 +30,32 @@ class Station:
         if reply.get("ok"):
             reply = dict(reply, samples=samples)
         return reply
+
+
+def main():
+    import sys
+    from pathlib import Path
+    from m21_panda import PandaRig
+    from m21_server import serve
+    from m22_server import PandaDevice, arguments
+    from m22_sensors import Sensors
+    from m23_trajectory import PandaPlant, Trajectories
+
+    parser = arguments()
+    parser.add_argument("--audit", type=Path, required=True)
+    parser.add_argument("--budget-s", type=float, required=True)
+    args = parser.parse_args()
+    rig = PandaRig(args.panda)
+    device = PandaDevice(rig)
+    try:
+        sensors = Sensors(device, args.profile, args.seed)
+        control = Trajectories(PandaPlant(rig), args.budget_s)
+        endpoint = Station(sensors, control.trajectory)
+        with args.audit.open("x") as audit:
+            serve(rig, sys.stdin, sys.stdout, audit, extensions=endpoint.extensions())
+    finally:
+        device.renderer.close()
+
+
+if __name__ == "__main__":
+    main()
