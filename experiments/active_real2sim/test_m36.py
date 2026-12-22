@@ -55,3 +55,10 @@ class BlindTrial(unittest.TestCase):
         self.assertNotEqual(result['single'],rev['single'])
         self.assertLess(result['multi']['mask'],
                         .5*(result['single']['mask'] + rev['single']['mask']))
+
+    def test_worker_revision_mismatch_stops_before_execution(self):
+        from m36 import provenance
+        from unittest.mock import patch
+        with patch("m36.subprocess.check_output", side_effect=["a"*40, "b"*40]):
+            with self.assertRaises(RuntimeError):
+                provenance("station")

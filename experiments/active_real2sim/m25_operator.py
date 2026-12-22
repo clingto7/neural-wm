@@ -42,6 +42,8 @@ def operate(host, session, *, reconstruction=None, trial=None):
         task = PROTOCOL + goal + " No delegation. At most 20 tool calls."
     if trial is not None:
         from m36 import TASK as task, tools as trial_tools
+        if trial.single:
+            task = task.replace("2 or 3\ndistinct physical hypotheses, most plausible first", "exactly one physical hypothesis")
     def send(**obj):
         print(json.dumps(obj), file=host.stdin, flush=True)
 
@@ -72,7 +74,7 @@ def operate(host, session, *, reconstruction=None, trial=None):
                           description="Build a metric collision proxy and mesh from current public images",
                           inputSchema=dict(type="object", properties={}, additionalProperties=False)))
     if trial is not None:
-        tools = [t for t in tools if t["name"] != "python_step"] + trial_tools()
+        tools = [t for t in tools if t["name"] != "python_step"] + trial_tools(trial.single)
     session.record("instructions", task)
     start = rpc(2,"thread/start",model=MODEL,ephemeral=True,environments=[],isolatedDynamicTools=True,
                 dynamicTools=tools,approvalPolicy="never",sandbox="read-only",
@@ -98,8 +100,7 @@ def operate(host, session, *, reconstruction=None, trial=None):
                     raise ValueError("initial model already built")
                 result = reconstruction(session.call({"op": "sense"}))
                 if trial is not None and "error" not in result:
-                    path = reconstruction.directory / str(result["version"]) / "world.json"
-                    trial.world = json.loads(path.read_text())
+                    trial.world = reconstruction.world
                 session.record("estimate", result)
                 items = [dict(type="inputText", text=json.dumps(result))]
             elif trial is not None and p["tool"] in ("initialize","preview","push"):

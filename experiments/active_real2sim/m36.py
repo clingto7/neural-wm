@@ -23,7 +23,7 @@ then second from (-.16,y) to (x,y), tool height .029 metres. Choose x,y within
 Report limitations after both. No delegation. At most 20 tool calls."""
 
 
-def tools():
+def tools(single=False):
     number = dict(type="number")
     def obj(props):
         return dict(type="object", properties=props, additionalProperties=False)
@@ -31,11 +31,22 @@ def tools():
     bounds = obj({k:dict(type="array",items=number,minItems=2,maxItems=2) for k in SCALES})
     note = dict(type="string",maxLength=500)
     move = dict(x=number,y=number,reason=note)
-    init = dict(mass=number,hypotheses=dict(type="array",items=params,minItems=2,maxItems=3),
+    init = dict(mass=number,hypotheses=dict(type="array",items=params,minItems=1 if single else 2,maxItems=1 if single else 3),
                 bounds=bounds,reason=note)
     return [dict(type="function", name=k, description=k,
                  inputSchema=dict(obj(p),required=list(p)))
             for k,p in [('initialize',init),('preview',move),('push',move)]]
+
+
+def provenance(station):
+    local = subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+    remote = subprocess.check_output(SSH+[
+        'cd ~/ws/neural-wm-runs/active-real2sim/code && '
+        'test -z "$(git --no-optional-locks status --porcelain)" && git rev-parse HEAD'
+    ],text=True,timeout=20).strip()
+    if local != remote or subprocess.check_output(["git","status","--porcelain"],text=True):
+        raise RuntimeError("trial requires matching clean local and radar revisions")
+    return dict(local=local, radar=remote, station_sha256=digest(station))
 
 
 def compute(job):
@@ -50,7 +61,8 @@ def compute(job):
 
 
 class Trial:
-    def __init__(self, session, worker=compute):
+    def __init__(self, session, worker=compute, *, versions=None, single=False):
+        self.versions, self.single = versions, single
         self.session, self.worker = session, worker
         self.world = self.models = self.preview = self.previous = None
         self.history = []
@@ -60,7 +72,7 @@ class Trial:
             raise ValueError('wrong phase or missing note')
         if name == 'initialize':
             options, bounds = args['hypotheses'], args['bounds']
-            if (self.models or not 2 <= len(options) <= 3 or not bounds or
+            if (self.models or len(options) not in ((1,) if self.single else (2,3)) or not bounds or
                     set(bounds)-SCALES.keys() or any(set(o)!=set(bounds) for o in options)
                     or len(set(map(digest,options))) != len(options)):
                 raise ValueError('invalid hypotheses')
@@ -75,7 +87,7 @@ class Trial:
         if not self.models or not all(type(v) in (float,int) and -.09 <= v <= .09 for v in xy):
             raise ValueError('initialize first and stay in bounds')
         commands = motions(bool(self.history), xy)
-        job = dict(models=self.models, poses=self.poses)
+        job = dict(models=self.models, poses=self.poses, versions=self.versions)
         if name == 'preview':
             result = self.worker(dict(job,op='compare',commands=commands))
             self.preview = (xy, digest(result))
@@ -100,7 +112,7 @@ class Trial:
     def freeze(self):
         if len(self.history)!=2:
             raise ValueError('incomplete exploration')
-        data = dict(version='m36-1', initial=self.initial, models=self.models, history=self.history)
+        data = dict(version='m36-1', versions=self.versions, initial=self.initial, models=self.models, history=self.history)
         return dict(data, sha256=digest(data))
 
 

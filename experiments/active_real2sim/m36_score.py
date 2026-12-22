@@ -55,6 +55,10 @@ def main():
     clip = load_clip(args.held)
     with torch.no_grad():
         scores = predict(saved['initial'][0], saved['models'], clip)
+        if len(saved['models']) > 1:
+            scores["unupdated_multi"] = predict(saved['initial'][0], saved['initial'], clip)["multi"]
+        else:
+            del scores["multi"]
     print(json.dumps(dict(receipt=args.receipt,held=key,frames=clip['frame_ids'].tolist(),
                           times_s=clip['times'].tolist(),encoder_indices=clip['indices'].tolist(),
                           scores=scores,torch=str(torch.__version__),wall_s=time.monotonic()-start),

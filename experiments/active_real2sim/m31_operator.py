@@ -25,6 +25,7 @@ class Reconstruction:
             model = build(path, self.directory / str(self.version))
         except ValueError:
             return dict(version=self.version, error="no reliable paired surface")
+        self.world = model
         return dict(version=self.version, **{k: model[k] for k in (
             "origin_m", "cell_m", "boxes_m", "shared_cells", "recovered_cells",
             "time_s", "input_sha256")})

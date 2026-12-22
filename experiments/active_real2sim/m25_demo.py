@@ -19,7 +19,7 @@ print(json.dumps(dict(op='trajectory', level='L0', waypoints=[dict(steps=100,tar
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["example", "probe", "demo", "operator", "reconstruct", "trial"])
+    parser.add_argument("mode", choices=["example", "probe", "demo", "operator", "reconstruct", "trial", "single"])
     parser.add_argument("--private")
     parser.add_argument("--evaluation")
     parser.add_argument("--trace", type=Path)
@@ -45,21 +45,24 @@ def main():
                 raise RuntimeError("sandbox preflight failed")
             if args.mode == "probe":
                 return
+            if args.mode in ("trial","single"):
+                from m36 import Trial, provenance
+                versions = provenance(args.station)
+                record("versions", versions)
             station = launch(SSH + [args.station])
             session = Session(lambda: verified, sandbox.run, station.stdout, station.stdin, record)
-            if args.mode in ("operator", "reconstruct", "trial"):
+            if args.mode in ("operator", "reconstruct", "trial", "single"):
                 cwd = stack.enter_context(tempfile.TemporaryDirectory())
                 host = launch(["codex","--no-daemon","app-server","--listen","stdio://"], cwd=cwd)
                 reconstruction = None
-                if args.mode in ("reconstruct","trial"):
+                if args.mode in ("reconstruct","trial","single"):
                     from m31_operator import Reconstruction
                     models = args.trace.with_suffix(".models")
                     models.mkdir()
                     reconstruction = Reconstruction(models)
                 trial = None
-                if args.mode == "trial":
-                    from m36 import Trial
-                    trial = Trial(session)
+                if args.mode in ("trial","single"):
+                    trial = Trial(session, versions=versions, single=args.mode=="single")
                 operate(host, session, reconstruction=reconstruction, trial=trial)
                 if trial is not None:
                     import json
