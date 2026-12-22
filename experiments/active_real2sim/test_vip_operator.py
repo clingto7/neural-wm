@@ -83,3 +83,15 @@ class BoundaryTests(unittest.TestCase):
                 self.assertEqual(replies[-1]["policy"],[1,1,7])
                 self.assertEqual(len(replies[1]["ranking"]),10)
                 self.assertFalse(trial.pending)
+
+    def test_check_wraps_yaw_and_preserves_prior_order(self):
+        import numpy as np
+        from vip_operator import residuals
+        pred = np.array([[10.,40.,179.],[12.,45.,-174.]])
+        obs = np.array([14.,44.,-179.])
+        rows = residuals(obs,pred,[1,0])
+        self.assertEqual(rows,[[1,2.,-1.,-5.],[0,4.,4.,2.]])
+        self.assertTrue(public(dict(step=1,goal=[0]*3,observed=obs.tolist(),done=False,residuals=rows)))
+        self.assertEqual(pred[0,2],179.)
+        with self.assertRaises(ValueError):
+            command(dict(tool="check",arguments=dict(seq=2,value=1,reason="test")),2)

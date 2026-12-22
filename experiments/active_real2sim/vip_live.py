@@ -169,6 +169,8 @@ def run(path,models,out,reuse,interactive,trial=None):
             if choice is None:
                 break
             i,ref = choice
+            if controlled:
+                trial.forecast(sims,pose,ref,belief,k,i,out)
             start = round(d.time*1000)
             frames,joints,tcp,lift = execute(m,d,renderer,ref)
             peak = max(peak,lift)

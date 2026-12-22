@@ -2,7 +2,7 @@
 import math
 
 OPS = {"build":(0,1), "simulate":(0,1,2), "identify":(0,), "train":(1,3),
-       "push":tuple(range(48)), "deploy":(0,), "stop":(0,)}
+       "push":tuple(range(48)), "deploy":(0,), "stop":(0,), "check":(0,)}
 BUDGET = 20
 
 
@@ -22,7 +22,7 @@ def public(data):
     if type(data["step"]) is not int or not 0<=data["step"]<=4 or type(data["done"]) is not bool:
         return False
     sizes = {"observed":3,"goal":3,"scan":2,"policy":3,"executed":1,"error":1}
-    tables = {"options":(48,7),"ranking":(10,4)}
+    tables = {"options":(48,7),"ranking":(10,4),"residuals":(10,4)}
     for key,x in data.items():
         if key in ("step","done"):
             continue

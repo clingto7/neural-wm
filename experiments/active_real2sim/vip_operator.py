@@ -17,6 +17,12 @@ def receive(seq):
     return msg[1:]
 
 
+def residuals(observed,pred,order):
+    diff = observed-pred
+    diff[:,2] = (diff[:,2]+180)%360-180
+    return [[int(j),*diff[j].round(2).tolist()] for j in order]
+
+
 class Operator:
     mode = "operator"
     index = 1
@@ -43,6 +49,14 @@ class Operator:
         print("VIP "+json.dumps(data,allow_nan=False),flush=True)
         self.seq += 1
 
+    def forecast(self,sims,pose,ref,belief,k,i,out):
+        # No target state or measured joints available here. Freeze before execution.
+        pred = np.stack([center(planar(rollout(m,pose,ref)[-1]),BLOCK) for m in sims])
+        order = np.argsort(belief)
+        with (out/f"forecast-{k}.npz").open("xb") as f:
+            np.savez(f,pred=pred,order=order,action=i,pose=pose,belief=belief,ref=ref)
+        self.previous = pred,order
+
     def choose(self,sims,ready,pose,goal,bank,belief,k,out):
         extra = {}
         if k==0:
@@ -54,6 +68,8 @@ class Operator:
             extra = dict(error=[1])
             if op=="stop":
                 return None
+            if op=="check" and k:
+                extra = dict(residuals=residuals(center(planar(pose),BLOCK),*self.previous))
             if op=="identify" and self.pending:
                 for args in self.pending:
                     belief += fit(sims,*args)
@@ -118,4 +134,12 @@ class Operator:
 
 
 if __name__=="__main__":
-    run(*map(Path,sys.argv[1:]),None,True,Operator())
+    import argparse
+    parser = argparse.ArgumentParser()
+    for name in ("path","asset","out"):
+        parser.add_argument(name,type=Path)
+    parser.add_argument("--scene",type=int,choices=range(3),default=1)
+    args = parser.parse_args()
+    operator = Operator()
+    operator.index = args.scene
+    run(args.path,args.asset,args.out,None,True,operator)
