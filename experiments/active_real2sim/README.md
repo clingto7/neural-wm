@@ -1,6 +1,6 @@
 # Active Real2Sim · Push-T v1
 
-M0、M1 是历史回归和受控诊断，见 [ADR-0006](../../docs/adr/0006-active-real2sim.md)。当前开发计划遵循 [ADR-0007](../../docs/adr/0007-target-world-observations.md) 和 [GitHub Spec #6](https://github.com/clingto7/neural-wm/issues/6)。以下是计划，尚未验收。
+M0、M1 是历史回归和受控诊断，见 [ADR-0006](../../docs/adr/0006-active-real2sim.md)。当前开发计划遵循 [ADR-0007](../../docs/adr/0007-target-world-observations.md) 和 [GitHub Spec #6](https://github.com/clingto7/neural-wm/issues/6)。下表为验收目标，实测结果见文末。
 
 ## M2–M3 开发计划
 
@@ -609,3 +609,39 @@ observations and 100 execution records. These measurements do not label
 contact. Camera acquisition (#8) can extend the observation builder and
 trajectory execution (#9) can reuse the per-step recorder. Run only trusted
 smoke clients under this same-user pipe setup; OS-enforced isolation is M2.5.
+
+## M2–M3 开发验收记录
+
+以下为单工位仿真开发样例。方法端只读公开协议。集成入口为 [station](station.py)、[任务阶段](M24life.md)、[私有审计](M24audit.md) 和 [隔离操作员](M25.md)。历史单模块 CLI 只用于受控诊断。
+
+- ad8aa03 的外部客户端经管道控制 MuJoCo Panda。5 次请求，1 次越界被拒，前后时间与编码器相同，合法动作记录 100 个执行步。双视角与运动联测见 [M22](M22.md) 和 [M23](M23.md)。b32e60b 起等待稳定也计费，7.4 秒的两段路径实际用时 7.8 秒。
+- 6b338ec 的两类任务在主协议下首帧相同，揭示后标记分别可见。243183b 的 pose 示例用前五条命令中断，首次尝试以 stream_closed 保留。完整十条命令保留两次失败，IoU 为 0.112820、0.125487。验证的是记录链路，策略没有推动目标。
+- 109ad39 的隔离预检拒绝不存在的检查文件。固定 Python 3.12.16 镜像、无网络、无宿主挂载、只读根目录、非特权进程。固定程序两次动作累计 0.4 秒。Codex CLI 0.179.0、GPT-6.2-Astra、B 档 seed 22、8 秒预算，独立操作员读取画面，先后编写两次关节运动，改变了视角。容器检查只覆盖已测试边界。
+- 0a06f18 的独立建场试用，沿用 M25 的 operator 命令，将模式替换为 reconstruct。模型仅接收传感器与从中估出的几何。0 和 0.7 秒两次重建分别获得 157+33、123+70 个 1 cm² 单元（双视角共同观测加遮挡补全）。[M31](M31.md) 的深度建场基线使用水平桌面、单个低矮物体和连通表面的假设。111dd7f 已用配准产物运行重力与滑动视频。没有恢复真实物体的完整三维细节。
+- eb6f9e9 的 [M32](M32.md) 两组物性均通过 100 步重置复现。将下述 train 轨迹的编码器 FK 按时间去重并线性插值至 2 ms 步首，传给 replay 的 --tool-xyz 和 --steps 3200。0.2 kg 初值重放 6.4 秒，模型原点从约 (0, 27.63) mm 移至 (−17.50, 119.08) mm。仅验证执行和重复性。
+
+### 固定动作数据与视觉校准
+
+受控采集使用 b32e60b 的 station，e3e7d66 记录同样的 L1 坐标和步数。ASID Panda、200 mm T 形开发件、隐藏底部配重，工作台坐标为米。B 档 seed 22，每份记录从独立会话启动，continuous 文件内部不复位。train 与 held 覆盖 0–6.4 秒，continuous 覆盖 0–14.6 秒。参考帧每毫秒一步，公开编码器 100 Hz、相机 10 Hz。采集时间和遮挡以公开记录为准。触碰不能仅据命令标注。
+
+```sh
+export MUJOCO_GL=egl OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+for split in train held continuous; do
+  budget=12
+  if test "$split" = continuous; then budget=22; fi
+  mkdir "$OUT/$split" || exit 1
+  "$P" -B probe_stream.py "$split" | "$P" -B station.py --panda "$A" \
+      --audit "$OUT/$split/private.jsonl" --profile B --seed 22 --budget-s "$budget" \
+      > "$OUT/$split/public.jsonl"
+done
+```
+
+P 为实验 Python，A 为已核验的 Panda XML，OUT 为已分配的新运行目录。实际采集的公开 JSONL SHA-256 如下。浮点和渲染环境可能改变重采哈希。
+
+| 划分 | SHA-256 |
+| --- | --- |
+| train | 916c3143a30fb2c8a5e3115b7fa28547987ca7bfd1c9112f5afb577631eb2ce5 |
+| held | 6e5b99293bc8fc5cf2c3cb6f3aa63abbbd9804a561e429b33c08ea4de49769c1 |
+| continuous | 52406a69db54ff3ba383b63dd7adb0ef0eca0a0291524d4af8c27f673ca7ce59 |
+
+575f433 的 [M33](M33.md) 使用 16 个顶视帧、100 Hz 末端重放和固定碰撞代理，四步 Adam，按训练损失选中第 2 步。等效桌面摩擦从 0.5 更新至 0.534722。训练轮廓损失 0.500077 降至 0.499228，冻结后的 held 损失从 0.391164 升至 0.408640。单例没有显示迁移收益。仅将 held 用作离线比较，不参与初始化、更新或选模。该求导路径使用平面近似接触模型，与 M32 的 MuJoCo 重放有模型差异。
