@@ -45,7 +45,7 @@ def rotation(angle):
     return torch.stack((c, -s, s, c), -1).reshape(*angle.shape, 2, 2)
 
 
-def clip_loss(world, clip, values):
+def clip_loss(world, clip, values, *, weights=None):
     """Return scalar loss and frame-aligned local-to-world SE(2) matrices (float64 CPU)."""
     import torch
     tensor = lambda x: torch.as_tensor(x, dtype=torch.float64)
@@ -89,8 +89,21 @@ def clip_loss(world, clip, values):
 
     # Inverse projection onto each horizontal top face. Pixels share the same
     # rays for target extraction and rasterization, including camera tilt.
-    rays, eyes, targets, weights = [], [], [], []
+    rays, eyes, targets, visibility = [], [], [], []
+    observations = []
+    if weights is not None:
+        from m33_depth import observation
+        if np.shape(weights) != (2,) or not np.isfinite(weights).all() or min(weights) < 0:
+            raise ValueError("expected two finite nonnegative loss weights")
     for frame in clip['frames']:
+        if weights is not None:
+            obs = observation(world, frame)
+            observations.append(obs)
+            eyes.append(obs['eye'])
+            rays.append(obs['ray'])
+            targets.append(obs['foreground'])
+            visibility.append(obs['valid'])
+            continue
         _, depth = decode_camera(frame)
         stride = max(1, int(np.ceil(max(depth.shape)/80)))
         v,u = np.mgrid[:depth.shape[0]:stride,:depth.shape[1]:stride]
@@ -101,7 +114,7 @@ def clip_loss(world, clip, values):
         height = eye[2]+ray[...,2]*d-world['origin_m'][2]
         valid = (d>0) & np.isfinite(d) & (height <= float(boxes[:,5].max())+.012)
         targets.append((height>.008).ravel())
-        weights.append(valid.ravel())
+        visibility.append(valid.ravel())
         eyes.append(eye)
         rays.append(ray.reshape(-1,3))
     ray, eye = tensor(np.stack(rays)), tensor(np.stack(eyes))
@@ -110,7 +123,15 @@ def clip_loss(world, clip, values):
     plane = eye[:,None,None,:2]+ray[:,None,:,:2]*t[...,None]
     local = torch.einsum('fbpi,fij->fbpj', plane-positions[:,None,None,:], rotations)
     edge = half[:,None,:]-(local-center[:,None,:]).abs()
-    mask = torch.sigmoid(edge.amin(-1)/.002).amax(1)
-    target, valid = tensor(np.stack(targets)), tensor(np.stack(weights))
+    opacity = torch.sigmoid(edge.amin(-1)/.002)
+    mask = opacity.amax(1)
+    target, valid = tensor(np.stack(targets)), tensor(np.stack(visibility))
     loss = ((mask-target).square()*valid).sum() / (target*valid).sum().clamp_min(1)
-    return loss, transforms
+    if weights is None:
+        return loss, transforms
+    height = (opacity*boxes[None,:,5,None]).amax(1)
+    predicted = (origin[2]+height-eye[:,None,2])/ray[:,:,2]
+    measured = tensor(np.stack([o['depth'] for o in observations]))
+    depth_loss = ((predicted-measured).square()*valid).sum()/valid.sum().clamp_min(1)
+    return (weights[0]*loss + weights[1]*depth_loss, transforms,
+            dict(mask=loss, depth_m2=depth_loss, counts=[o['counts'] for o in observations]))
