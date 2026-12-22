@@ -1,0 +1,65 @@
+"""Mac launcher. The target and sandbox always use separate SSH processes."""
+import argparse
+from contextlib import ExitStack
+from pathlib import Path
+import subprocess
+import tempfile
+
+from m25 import Session
+from m25_operator import MODEL, operate
+from m25_sandbox import IMAGE, SSH, Sandbox
+from vip_host import Journal
+
+PROGRAM = """import json
+q = list(frame['encoder']['joint_rad'])
+q[0] += DELTA
+print(json.dumps(dict(op='trajectory', level='L0', waypoints=[dict(steps=100,target=q)])))
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=["example", "probe", "demo", "operator"])
+    parser.add_argument("--private")
+    parser.add_argument("--evaluation")
+    parser.add_argument("--trace", type=Path)
+    parser.add_argument("--station", help="trusted radar shell command running station.py")
+    args = parser.parse_args()
+    codes = [PROGRAM.replace("DELTA", d) for d in (".005", "-.005")]
+    if args.mode == "example":
+        print(*codes, sep="\n")
+        return
+    if not (args.private and args.evaluation and args.trace and (args.station or args.mode == "probe")):
+        parser.error("supply both radar fixture paths, fresh trace and station command for a run")
+    sandbox = Sandbox(args.private, args.evaluation)
+    with args.trace.open("x") as f, ExitStack() as stack:
+        record = Journal(f).write
+        def launch(argv, **kwargs):
+            proc = stack.enter_context(subprocess.Popen(argv, stdin=-1, stdout=-1, text=True, **kwargs))
+            stack.callback(proc.kill)
+            return proc
+        try:
+            verified = sandbox.probe()
+            record("preflight", dict(image=IMAGE, passed=verified, mode=args.mode, model=MODEL))
+            if not verified:
+                raise RuntimeError("sandbox preflight failed")
+            if args.mode == "probe":
+                return
+            station = launch(SSH + [args.station])
+            session = Session(lambda: verified, sandbox.run, station.stdout, station.stdin, record)
+            if args.mode == "operator":
+                cwd = stack.enter_context(tempfile.TemporaryDirectory())
+                host = launch(["codex","--no-daemon","app-server","--listen","stdio://"], cwd=cwd)
+                operate(host, session)
+            else:
+                for code in codes:
+                    session.step(code)
+                session.call({"op":"sense"})
+            record("complete", args.mode)
+        except Exception as exc:
+            record("failure", dict(kind=type(exc).__name__, detail=str(exc)[:500]))
+            raise
+
+
+if __name__ == "__main__":
+    main()
