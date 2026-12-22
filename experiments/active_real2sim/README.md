@@ -574,3 +574,38 @@ ssh -o ClearAllForwardings=yes radar '
 3dd7c3e。每段 pred、position、yaw 依次三行，对应原 Mesh 分解代理、腕部顶面点云拟合的对称 T 双盒、参考几何。每行前十列沿用原假设顺序，最后一列用参考摩擦与配重。swapped 两行在参考物性设置下分别为原代理配双盒惯性参数、双盒配原代理惯性参数（质心、主轴及主惯量一起换，总质量一致）。真值仅限离线诊断。双盒使用已知对称 T 拓扑，四个平面尺寸和厚度由腕部点云估计，未从参考几何取尺寸。
 
 十推参考摩擦与配重下，三种几何位置误差中位数为 3.005、0.409、0.392 mm。场景 2 第 1、3 推原代理为 8.257、8.991 mm，仅换惯性参数为 8.229、8.927 mm，仅换碰撞几何为 0.386、0.349 mm。此归因仅适用于这两个接触，其他推动的惯性影响可明显不同。固定当时已选出的模型 ID，排除每个场景首次无辨识推动，余下七推从原代理改成扫描双盒后位置误差全部降低，中位数 4.270 → 1.004 mm，偏航中位数 1.289 → 0.442°。这是同一开发集上事后的结构先验对照，未重做辨识或下游策略评测。
+
+### M2.1 external encoder smoke session (#7)
+
+Run from `experiments/active_real2sim`. The client needs only Python's standard
+library. The server owns the ASID Panda XML and meshes (XML digest checked by
+`panda.configure`), the existing hidden bottom-weight fixture, and a fresh
+private audit file. One deterministic session starts at the elevated scan pose.
+There is no dataset split or random sampling.
+
+```sh
+python3 -m unittest -v test_m21
+run=$(mktemp -d)
+mkfifo "$run/requests"
+python3 m21_server.py --panda ~/ws/asid/env/robot/inverse_kinematics/franka/panda.xml \
+  --audit "$run/audit.jsonl" <"$run/requests" 2>"$run/server.stderr" |
+  python3 -I m21_smoke.py >"$run/requests"
+```
+
+Each UTF-8 JSON line receives one reply in order. EOF ends the session.
+`{"op":"observe"}` reads seven simulated joint encoders (radians, Panda joint
+order), zero-offset encoder calibration and target-world seconds. Reads at the
+same tick return the same sample. `{"op":"jog","delta_rad":0.01}` changes the
+joint-1 target relative to its measured angle. The allowed request range is
+±0.01 rad, the target stays within ±0.02 rad of the initial joint angle, and
+all seven commanded velocities are bounded at 0.15 rad/s. One accepted command
+runs 100 steps of 1 ms. The smoke client checks frames 0 and 100 and writes its
+verdict to stderr.
+
+The audit associates raw requests, rejections, actual servo commands,
+post-step encoder readings and observation replies by zero-based request
+sequence. For this session expect five requests, one rejection, three
+observations and 100 execution records. These measurements do not label
+contact. Camera acquisition (#8) can extend the observation builder and
+trajectory execution (#9) can reuse the per-step recorder. Run only trusted
+smoke clients under this same-user pipe setup; OS-enforced isolation is M2.5.
