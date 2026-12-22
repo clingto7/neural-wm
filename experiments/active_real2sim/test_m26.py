@@ -106,6 +106,10 @@ class FrozenTest(unittest.TestCase):
               lambda e,d: log.append(dict(event=e,data=d)), lambda raw:None, [], rounds=2)
         check_execution(log)
         last = [r for r in log if r["event"]=="code"][-1]
+        failed = log[:max(i for i,row in enumerate(log) if row is last)+1]+[dict(event="failure",data="sandbox process failed")]
+        with self.assertRaises(ValueError):
+            check_execution(failed)
+        check_execution(failed, disconnected=True)
         last["data"] += " "
         with self.assertRaises(ValueError):
             check_execution(log)

@@ -7,7 +7,7 @@ import zlib
 from vip_host import MODEL, check_start
 
 PROTOCOL = """Explore the simulated Panda tabletop continuously. Use view for raw RGB.
-Write your own Python with python_step. The global frame is the current public
+Write Python 3.12 with python_step. Only the standard library is installed (no NumPy). The global frame is the current public
 sensor dictionary (encoder.joint_rad, top/wrist RGB and depth_m packets).
 Print exactly one JSON request: {"op":"sense"} or {"op":"trajectory","level":"L0",
 "waypoints":[{"steps":100,"target":[seven measured joint angles]}]}. L1 uses

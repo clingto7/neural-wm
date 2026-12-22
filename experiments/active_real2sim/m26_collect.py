@@ -18,7 +18,7 @@ def matched(a, b):
     # A safety termination can leave an arm with fewer resets.
 
 
-def check_execution(rows):
+def check_execution(rows, *, disconnected=False):
     """Check trusted runner evidence before accepting each policy action."""
     deploy = pending = None
     iterations = 0
@@ -37,6 +37,9 @@ def check_execution(rows):
                 raise ValueError("unknown runtime permissions")
             limit = limits[data["permissions"]]
         elif deploy:
+            if event == "failure" and disconnected and pending=="output":
+                # A failed sandbox produced no action. Retain the failed attempt.
+                pending = None
             if event == "code":
                 iterations += 1
                 if (iterations > limit or pending is not None or
@@ -89,7 +92,8 @@ def main():
         trace = (run / "trace.jsonl").read_bytes()
         if hashlib.sha256(trace).hexdigest() != manifest["trace_sha256"]:
             raise ValueError("method trace digest mismatch")
-        check_execution(map(json.loads, trace.splitlines()))
+        disconnected = any(a["reason"]=="stream_closed" for a in report["attempts"])
+        check_execution(map(json.loads, trace.splitlines()), disconnected=disconnected)
         # Compare host and target transcripts, including rejected station calls.
         observed = [(r["event"], r["data"]) for r in map(json.loads, trace.splitlines())
                     if r["event"] in ("request", "reply")]
