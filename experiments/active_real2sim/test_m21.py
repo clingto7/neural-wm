@@ -29,6 +29,19 @@ def session(lines, rig=None):
 
 
 class PublicSession(unittest.TestCase):
+    def test_registered_operation(self):
+        out, audit = io.StringIO(), io.StringIO()
+        serve(EncoderRig(), ['{"op":"ping"}', '{"op":"ping","extra":0}'], out, audit,
+              extensions={"ping": self.ping})
+        self.assertEqual(list(map(json.loads, out.getvalue().splitlines())),
+                         [{"ok": True}, {"error": "invalid_request"}])
+
+    @staticmethod
+    def ping(request, rig, record):
+        if len(request) != 1:
+            raise ValueError
+        return {"ok": True}
+
     def test_external_motion(self):
         replies, audit = session(['{"op":"observe"}', '{"op":"jog","delta_rad":0.01}',
                                   '{"op":"observe"}'])

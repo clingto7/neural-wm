@@ -6,18 +6,24 @@ def emit(stream, data):
     print(json.dumps(data, allow_nan=False, separators=(",", ":")), file=stream, flush=True)
 
 
-def serve(rig, source, output, audit):
+def serve(rig, source, output, audit, *, extensions=None):
     for seq, line in enumerate(source):
         def log(event, data):
             emit(audit, dict(seq=seq, event=event, data=data))
 
+        executed = False
+
         def record(t, velocity, encoders):
+            nonlocal executed
+            executed = True
             log("execution", dict(time_s=t, velocity_cmd_rad_s=velocity, joint_rad=encoders))
 
         log("request", line.rstrip("\n"))
         try:
             request = json.loads(line, object_pairs_hook=unique_fields)
-            if request != {"op": "observe"} and not valid_jog(request):
+            op = request.get("op") if isinstance(request, dict) else None
+            handler = (extensions or {}).get(op) if isinstance(op, str) else None
+            if handler is None and request != {"op": "observe"} and not valid_jog(request):
                 raise ValueError
         except (ValueError, RecursionError):
             reply = {"error": "invalid_request"}
@@ -25,7 +31,17 @@ def serve(rig, source, output, audit):
             emit(output, reply)
             continue
         try:
-            if request == {"op": "observe"}:
+            if handler is not None:
+                try:
+                    reply = handler(request, rig, record)
+                except ValueError:
+                    if executed:
+                        raise
+                    reply = {"error": "invalid_request"}
+                    log("rejected", reply)
+                else:
+                    log("response", reply)
+            elif request == {"op": "observe"}:
                 t, joints = rig.encoders()
                 if joints.shape != (7,) or joints.dtype.kind != "f":
                     raise ValueError
