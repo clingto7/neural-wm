@@ -6,13 +6,14 @@ import zlib
 
 from vip_host import MODEL, check_start
 
-TASK = """Explore the simulated Panda tabletop continuously. Use view for raw RGB.
+PROTOCOL = """Explore the simulated Panda tabletop continuously. Use view for raw RGB.
 Write your own Python with python_step. The global frame is the current public
 sensor dictionary (encoder.joint_rad, top/wrist RGB and depth_m packets).
 Print exactly one JSON request: {"op":"sense"} or {"op":"trajectory","level":"L0",
 "waypoints":[{"steps":100,"target":[seven measured joint angles]}]}. L1 uses
 three absolute workstation XYZ metres. Each tick is 1 ms; maximum 1000 per call.
-Add an optional note string to report computed measurements. Use at least two successive actions, inspect images and revise code in response.
+"""
+TASK = PROTOCOL + """Add an optional note string to report computed measurements. Use at least two successive actions, inspect images and revise code in response.
 Report observed times and failures. No delegation. At most 20 tool calls."""
 
 
@@ -34,7 +35,11 @@ def images(frame):
     return result
 
 
-def operate(host, session):
+def operate(host, session, *, reconstruction=None):
+    task = TASK
+    if reconstruction is not None:
+        from m31_operator import TASK as goal
+        task = PROTOCOL + goal + " No delegation. At most 20 tool calls."
     def send(**obj):
         print(json.dumps(obj), file=host.stdin, flush=True)
 
@@ -60,13 +65,18 @@ def operate(host, session):
         tools.append(dict(type="function", name=name, description=name,
                           inputSchema=dict(type="object", properties=props, required=list(props),
                                            additionalProperties=False)))
+    if reconstruction is not None:
+        tools.append(dict(type="function", name="reconstruct",
+                          description="Build a metric collision proxy and mesh from current public images",
+                          inputSchema=dict(type="object", properties={}, additionalProperties=False)))
+    session.record("instructions", task)
     start = rpc(2,"thread/start",model=MODEL,ephemeral=True,environments=[],isolatedDynamicTools=True,
                 dynamicTools=tools,approvalPolicy="never",sandbox="read-only",
-                baseInstructions="Operate only the simulated tabletop.", developerInstructions=TASK)
+                baseInstructions="Operate only the simulated tabletop.", developerInstructions=task)
     check_start(start)
     tid = start["thread"]["id"]
     turn = rpc(3,"turn/start",threadId=tid,environments=[],
-               input=[dict(type="text",text=TASK,text_elements=[])])["turn"]["id"]
+               input=[dict(type="text",text=task,text_elements=[])])["turn"]["id"]
     seen = set()
     while True:
         msg = recv()
@@ -79,6 +89,10 @@ def operate(host, session):
             session.record("tool", p)
             if p["tool"] == "view" and p["arguments"] == {}:
                 items = images(session.call({"op":"sense"}))
+            elif p["tool"] == "reconstruct" and reconstruction is not None and p["arguments"] == {}:
+                result = reconstruction(session.call({"op": "sense"}))
+                session.record("estimate", result)
+                items = [dict(type="inputText", text=json.dumps(result))]
             elif p["tool"] == "python_step" and set(p["arguments"]) == {"code"}:
                 reply = session.step(p["arguments"]["code"])
                 items = [dict(type="inputText",text=json.dumps({k:v for k,v in reply.items()

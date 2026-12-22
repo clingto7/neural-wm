@@ -19,7 +19,7 @@ print(json.dumps(dict(op='trajectory', level='L0', waypoints=[dict(steps=100,tar
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["example", "probe", "demo", "operator"])
+    parser.add_argument("mode", choices=["example", "probe", "demo", "operator", "reconstruct"])
     parser.add_argument("--private")
     parser.add_argument("--evaluation")
     parser.add_argument("--trace", type=Path)
@@ -47,10 +47,16 @@ def main():
                 return
             station = launch(SSH + [args.station])
             session = Session(lambda: verified, sandbox.run, station.stdout, station.stdin, record)
-            if args.mode == "operator":
+            if args.mode in ("operator", "reconstruct"):
                 cwd = stack.enter_context(tempfile.TemporaryDirectory())
                 host = launch(["codex","--no-daemon","app-server","--listen","stdio://"], cwd=cwd)
-                operate(host, session)
+                reconstruction = None
+                if args.mode == "reconstruct":
+                    from m31_operator import Reconstruction
+                    models = args.trace.with_suffix(".models")
+                    models.mkdir()
+                    reconstruction = Reconstruction(models)
+                operate(host, session, reconstruction=reconstruction)
             else:
                 for code in codes:
                     session.step(code)
