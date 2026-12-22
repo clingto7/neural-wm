@@ -52,7 +52,7 @@ class Session:
     def call(self, request):
         self.record("request", request)
         print(json.dumps(request, allow_nan=False), file=self.requests, flush=True)
-        line = self.replies.readline(16 << 20)
+        line = self.replies.readline(64 << 20)
         if not line.endswith("\n"):
             raise RuntimeError("station reply truncated")
         reply = json.loads(line)

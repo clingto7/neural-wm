@@ -35,11 +35,13 @@ def images(frame):
     return result
 
 
-def operate(host, session, *, reconstruction=None):
+def operate(host, session, *, reconstruction=None, trial=None):
     task = TASK
     if reconstruction is not None:
         from m31_operator import TASK as goal
         task = PROTOCOL + goal + " No delegation. At most 20 tool calls."
+    if trial is not None:
+        from m36 import TASK as task, tools as trial_tools
     def send(**obj):
         print(json.dumps(obj), file=host.stdin, flush=True)
 
@@ -69,6 +71,8 @@ def operate(host, session, *, reconstruction=None):
         tools.append(dict(type="function", name="reconstruct",
                           description="Build a metric collision proxy and mesh from current public images",
                           inputSchema=dict(type="object", properties={}, additionalProperties=False)))
+    if trial is not None:
+        tools = [t for t in tools if t["name"] != "python_step"] + trial_tools()
     session.record("instructions", task)
     start = rpc(2,"thread/start",model=MODEL,ephemeral=True,environments=[],isolatedDynamicTools=True,
                 dynamicTools=tools,approvalPolicy="never",sandbox="read-only",
@@ -90,10 +94,19 @@ def operate(host, session, *, reconstruction=None):
             if p["tool"] == "view" and p["arguments"] == {}:
                 items = images(session.call({"op":"sense"}))
             elif p["tool"] == "reconstruct" and reconstruction is not None and p["arguments"] == {}:
+                if trial is not None and trial.world is not None:
+                    raise ValueError("initial model already built")
                 result = reconstruction(session.call({"op": "sense"}))
+                if trial is not None and "error" not in result:
+                    path = reconstruction.directory / str(result["version"]) / "world.json"
+                    trial.world = json.loads(path.read_text())
                 session.record("estimate", result)
                 items = [dict(type="inputText", text=json.dumps(result))]
-            elif p["tool"] == "python_step" and set(p["arguments"]) == {"code"}:
+            elif trial is not None and p["tool"] in ("initialize","preview","push"):
+                result = trial.invoke(p["tool"], p["arguments"])
+                session.record(p["tool"], result)
+                items = [dict(type="inputText", text=json.dumps(result, allow_nan=False))]
+            elif trial is None and p["tool"] == "python_step" and set(p["arguments"]) == {"code"}:
                 reply = session.step(p["arguments"]["code"])
                 items = [dict(type="inputText",text=json.dumps({k:v for k,v in reply.items()
                                                                 if k in ("ok","elapsed_target_s","encoder","note")}))]
