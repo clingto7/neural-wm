@@ -76,3 +76,19 @@ class PublicSession(unittest.TestCase):
                 return 0., np.zeros(14)
         replies, _ = session(['{"op":"observe"}'], WrongWidth())
         self.assertEqual(replies, [{"error":"unavailable"}])
+
+
+class ClientRoundtrip(unittest.TestCase):
+    def test_external_client_never_retries_uncertain_motion(self):
+        from target_client import TargetClient
+        replies = io.StringIO('{"error":"invalid_request"}\n{"ok":true}\n')
+        requests = io.StringIO()
+        api = TargetClient(replies, requests)
+        self.assertEqual(api.call("reset"), {"error": "invalid_request"})
+        self.assertTrue(api.call("jog", delta_rad=.01)["ok"])
+        with self.assertRaises(EOFError):
+            api.call("jog", delta_rad=.01)
+        self.assertEqual(len(requests.getvalue().splitlines()), 3)
+        with self.assertRaises(ValueError):
+            api.call("jog", delta_rad=float("nan"))
+        self.assertEqual(len(requests.getvalue().splitlines()), 3)
