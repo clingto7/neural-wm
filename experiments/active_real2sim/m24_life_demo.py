@@ -1,0 +1,144 @@
+"""Private M2.4 Panda fixture and public JSONL example client."""
+import argparse
+import json
+import sys
+from pathlib import Path
+from xml.etree import ElementTree as ET
+
+import numpy as np
+
+from m21_server import emit, serve
+from m24_life import Lifecycle
+from station import Station
+
+
+def markings(xml):
+    root = ET.fromstring(xml)
+    world = root.find("worldbody")
+    # Two touching rectangles have exactly the projected T footprint.
+    for name, pos, size in (("pose_bar", "0 .195 .0002", ".1 .025 .0001"),
+                            ("pose_stem", "0 .095 .0002", ".025 .075 .0001"),
+                            ("region", "0 .12 .0002", ".12 .12 .0001")):
+        ET.SubElement(world, "geom", name=name, pos=pos, type="box", size=size,
+                      rgba=".1 .8 .8 0", contype="0", conaffinity="0")
+    return ET.tostring(root, encoding="unicode")
+
+
+def example():
+    binding = dict(weights="none", tools="station-v1", permissions="sensor-motion-v1",
+                   world="belief-v1", feedback="closed_loop")
+    yield dict(op="sense")
+    yield dict(op="end_exploration")
+    for policy in ("demo-v1", "demo-v2"):
+        yield dict(op="sense")
+        yield dict(op="deploy", policy=policy, **binding)
+        yield dict(op="trajectory", level="L1", waypoints=[dict(steps=100, target=[0,-.16,.19])])
+        yield dict(op="end_attempt", reason="stopped")
+
+
+def run(args, audit):
+    import mujoco as mj
+    from m21_panda import PandaRig
+    from m22_server import PandaDevice
+    from m22_sensors import Sensors
+    from m23_trajectory import PandaPlant, Trajectories
+    from panda import HOME, ik
+    from scene import model
+    from vip_push import BLOCK
+    from vip_scan import rig as configure
+
+    class MarkedRig(PandaRig):
+        def __init__(self):
+            self.model = model(.3, shape=BLOCK, configure=lambda xml:
+                               markings(configure(xml, args.panda, "bottom", False)))
+            self.data = mj.MjData(self.model)
+            self.rest = ik(self.model, mj.MjData(self.model), HOME, [0., -.16, .19])
+
+    rig = MarkedRig()
+    m, d = rig.model, rig.data
+    device = PandaDevice(rig)
+    try:
+        sensors = Sensors(device, args.profile, args.seed)
+        plant = PandaPlant(rig)
+        control = Trajectories(plant, args.budget_s)
+        endpoint = Station(sensors, control.settled)
+
+        def reset(xy, task):
+            mj.mj_resetData(m, d)
+            d.qpos[:7] = rig.rest
+            d.qpos[7:9] = xy
+            for name in ("pose_bar", "pose_stem", "region"):
+                m.geom(name).rgba[3] = float(name.split("_")[0] == task)
+            mj.mj_forward(m, d)
+            sensors.reset_stream()
+            control.start_s = float(d.time)
+
+        table = m.geom("table").id
+        block = m.body("object").id
+        tool = m.body("tool").id
+
+        def incident():
+            q = d.qpos[:7]
+            if (not np.isfinite(d.qpos).all() or not plant.in_workspace(q)
+                    or np.any(q < plant.limits[:, 0]) or np.any(q > plant.limits[:, 1])):
+                return "safety"
+            for contact in d.contact:
+                a, b = contact.geom
+                bodies = {m.geom_bodyid[a], m.geom_bodyid[b]}
+                # Arm links penetrating the table or object; tip pushing is allowed.
+                if (contact.dist < -.002 and tool not in bodies
+                        and (block in bodies or table in (a, b))
+                        and any(body not in (0, block) for body in bodies)):
+                    return "safety"
+            if d.body("object").xpos[2] < -.04:
+                return "drop"
+            if not control.fits(1):
+                return "timeout"
+
+        reset([0, 0], args.task if args.protocol == "auxiliary" else None)
+        def lifecycle_event(row):
+            row.update(time_s=float(d.time), frame=round(d.time / plant.dt))
+            if row["event"] in ("end_attempt", "end_exploration"):
+                row["object_xyz_m"] = d.qpos[7:10].tolist()
+                row["object_quat_wxyz"] = d.qpos[10:14].tolist()
+            if row["event"] == "session":
+                row.update(profile=args.profile, budget_s=args.budget_s)
+            emit(audit, dict(lifecycle=row))
+
+        life = Lifecycle(endpoint, reset, incident, lifecycle_event,
+                         task=args.task, protocol=args.protocol, seed=args.seed)
+        try:
+            serve(rig, sys.stdin, sys.stdout, audit, extensions=life.extensions())
+        finally:
+            if life.phase == "deployment":
+                life.event("end_attempt", reason="stream_closed")
+            elif life.phase == "exploration":
+                life.event("end_exploration", reason="stream_closed")
+            life.event("session_end")
+    finally:
+        device.renderer.close()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    subs = parser.add_subparsers(dest="command", required=True)
+    subs.add_parser("example")
+    server = subs.add_parser("serve")
+    server.add_argument("--audit", type=Path, required=True)
+    server.add_argument("--panda", type=Path, required=True)
+    server.add_argument("--task", choices=("pose", "region"), default="pose")
+    server.add_argument("--protocol", choices=("main", "auxiliary"), default="main")
+    server.add_argument("--profile", choices=("ideal", "A", "B"), default="B")
+    server.add_argument("--seed", type=int, default=24)
+    server.add_argument("--budget-s", type=float, default=8.)
+    args = parser.parse_args()
+    if args.command == "example":
+        for request in example():
+            print(json.dumps(request))
+    else:
+        with args.audit.open("x") as audit:
+            run(args, audit)
+
+
+if __name__ == "__main__":
+    main()
