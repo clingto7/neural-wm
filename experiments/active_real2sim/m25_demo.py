@@ -21,11 +21,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["example", "probe", "demo", "operator", "reconstruct", "trial", "single"])
     parser.add_argument("--acceptance",action="store_true")
+    parser.add_argument("--refine-steps",type=int,choices=range(1,9))
+    parser.add_argument("--compact",action="store_true")
     parser.add_argument("--private")
     parser.add_argument("--evaluation")
     parser.add_argument("--trace", type=Path)
     parser.add_argument("--station", help="trusted radar shell command running station.py")
     args = parser.parse_args()
+    if (args.refine_steps or args.compact) and args.mode not in ("trial","single"):
+        parser.error("refinement and compact geometry require a trial")
     codes = [PROGRAM.replace("DELTA", d) for d in (".005", "-.005")]
     if args.mode == "example":
         print(*codes, sep="\n")
@@ -49,6 +53,12 @@ def main():
             if args.mode in ("trial","single"):
                 from m36 import Trial, provenance
                 versions = provenance(args.station)
+                refinement = None
+                if args.refine_steps:
+                    refinement = dict(steps=args.refine_steps, solver="impulse",renderer="soft")
+                    versions["refinement"] = refinement
+                if args.compact:
+                    versions["compact"] = True
                 record("versions", versions)
             station = launch(SSH + [args.station])
             session = Session(lambda: verified, sandbox.run, station.stdout, station.stdin, record)
@@ -63,7 +73,7 @@ def main():
                     reconstruction = Reconstruction(models)
                 trial = None
                 if args.mode in ("trial","single"):
-                    trial = Trial(session, versions=versions, single=args.mode=="single")
+                    trial = Trial(session, versions=versions, single=args.mode=="single", refinement=refinement)
                 integrated = None
                 if args.acceptance:
                     from acceptance import Run

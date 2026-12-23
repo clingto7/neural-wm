@@ -75,7 +75,7 @@ class Run:
             action = commands(args["start"],args["end"])
             if self.trial.models:
                 result = compute(dict(op="forecast",models=self.trial.models,origin=args["origin"],
-                                      commands=action,versions=self.trial.versions))
+                                      commands=action,versions=self.trial.versions,refinement=self.trial.refinement))
             else:
                 result = {}
             self.plan = self.pin(action)

@@ -92,7 +92,7 @@ def interact(initial, replies, requests=None):
                 public_sha256=sha.hexdigest(), model_sha256=digest(model))
 
 
-def calibrate(model, pose, lines):
+def calibrate(model, pose, lines, *, refinement=None):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory)/'segment.jsonl'
         path.write_text(''.join(line.rstrip('\n')+'\n' for line in lines))
@@ -122,26 +122,34 @@ def calibrate(model, pose, lines):
     import torch
     torch.set_num_threads(1)
     belief = model['belief']
-    values = belief['values']
-    active = {n:torch.tensor(values[n], dtype=torch.float64, requires_grad=True)
-              for n in belief['opened']}
-    loss, transforms = clip_loss(world, clip, dict(values, **active))
-    gradients = torch.autograd.grad(loss, tuple(active.values()))
-    before = float(loss.detach())
-    if not np.isfinite(before):
-        raise ValueError('nonfinite loss')
-    changes = {}
-    for (name, _), gradient in zip(active.items(), gradients):
-        g = float(gradient)
-        if not np.isfinite(g):
-            raise ValueError('nonfinite gradient')
-        changes[name] = float(np.clip(values[name]-SCALES[name]*np.tanh(g*SCALES[name]),
-                                      *belief['bounds'][name]))
-    candidate = update(belief, changes)
-    with torch.no_grad():
-        after, proposed = clip_loss(world, clip, candidate['values'])
-    accepted = float(after) < before-1e-10
-    chosen = proposed if accepted else transforms.detach()
+    fit_info = None
+    if refinement:
+        from visual_refine import fit
+        candidate, chosen, fit_info = fit(world, belief, clip, **refinement)
+        before = fit_info['history'][0]['objective']
+        accepted = fit_info['selected_step'] != 0
+        after = fit_info['history'][fit_info['selected_step']]['objective']
+    else:
+        values = belief['values']
+        active = {n:torch.tensor(values[n], dtype=torch.float64, requires_grad=True)
+                  for n in belief['opened']}
+        loss, transforms = clip_loss(world, clip, dict(values, **active))
+        gradients = torch.autograd.grad(loss, tuple(active.values()))
+        before = float(loss.detach())
+        if not np.isfinite(before):
+            raise ValueError('nonfinite loss')
+        changes = {}
+        for (name, _), gradient in zip(active.items(), gradients):
+            g = float(gradient)
+            if not np.isfinite(g):
+                raise ValueError('nonfinite gradient')
+            changes[name] = float(np.clip(values[name]-SCALES[name]*np.tanh(g*SCALES[name]),
+                                          *belief['bounds'][name]))
+        candidate = update(belief, changes)
+        with torch.no_grad():
+            after, proposed = clip_loss(world, clip, candidate['values'])
+        accepted = float(after) < before-1e-10
+        chosen = proposed if accepted else transforms.detach()
     end = pose @ chosen[-1].numpy()
     if not np.isfinite(end).all():
         raise ValueError('invalid predicted pose')
@@ -150,4 +158,6 @@ def calibrate(model, pose, lines):
                 segment_sha256=hashlib.sha256(''.join(lines).encode()).hexdigest(),
                 frames=clip['frame_ids'].tolist(), times_s=clip['times'].tolist(),
                 encoder_indices=clip['indices'].tolist(), torch=str(torch.__version__))
+    if fit_info:
+        info["fit"] = fit_info
     return snapshot(model['world'], candidate if accepted else belief), end, info

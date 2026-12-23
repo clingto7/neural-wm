@@ -15,7 +15,7 @@ else:
 
 BG, PANEL, WHITE, MUTED = '#101922', '#1b2936', '#f4f7fa', '#b6c8d7'
 LIVE, MODEL = '#65e6ca', '#ffc779'
-FIELDS = {'table_friction': 'Table friction', 'tool_friction': 'Tool friction',
+FIELDS = {'mass':'Mass (kg)', 'Izz':'Izz (kg m2)', 'tool_restitution':'Restitution', 'table_friction': 'Table friction', 'tool_friction': 'Tool friction',
           'com_x': 'COM X (m)', 'com_y': 'COM Y (m)'}
 
 
@@ -96,9 +96,9 @@ def compose(phase, motion, tick, enc, packets, preview, update, number):
             label(968, y, f"H{j+1}    {branch['status']}", 17, MODEL, True)
             for k, field in enumerate(branch['sensitivity']):
                 a, b = branch['before'][field], branch['after'][field]
-                label(968, y + 24 + k * 23, FIELDS[field], 15, MUTED)
-                label(1070, y + 24 + k * 23, f'{b:.5g}', 15)
-                label(1162, y + 24 + k * 23, f'{b-a:+.3g}', 15, MODEL if a != b else MUTED)
+                label(968, y + 21 + k * (14 if len(branch['sensitivity'])>4 else 23), FIELDS[field], 13, MUTED)
+                label(1070, y + 21 + k * (14 if len(branch['sensitivity'])>4 else 23), f'{b:.5g}', 13)
+                label(1162, y + 21 + k * (14 if len(branch['sensitivity'])>4 else 23), f'{b-a:+.3g}', 15, MODEL if a != b else MUTED)
     else:
         label(968, 256, 'REPLAY NOTES', 17, MUTED, True)
         for j, line in enumerate(('Camera times are shown', 'above each image.', '',

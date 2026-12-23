@@ -10,11 +10,11 @@ from m36 import verify
 from probe_stream import commands
 
 
-def predict(initial, models, clip):
+def predict(initial, models, clip, solver='legacy'):
     import torch
 
     def render(model):
-        return clip_loss(model['world'],clip,model['belief']['values'],weights=(1.,1.),pixels=True)
+        return clip_loss(model['world'],clip,model['belief']['values'],weights=(1.,1.),pixels=True,solver=solver)
 
     mask, depth, target, measured, valid = render(initial)
     norm = (target*valid).sum()
@@ -53,13 +53,14 @@ def main():
     torch.set_num_threads(1)
     start = time.monotonic()
     clip = load_clip(args.held)
+    solver = saved.get('refinement',{}).get('solver','legacy')
     with torch.no_grad():
-        scores = predict(saved['initial'][0], saved['models'], clip)
+        scores = predict(saved['initial'][0], saved['models'], clip, solver)
         if len(saved['models']) > 1:
-            scores["unupdated_multi"] = predict(saved['initial'][0], saved['initial'], clip)["multi"]
+            scores["unupdated_multi"] = predict(saved['initial'][0], saved['initial'], clip, solver)["multi"]
         else:
             del scores["multi"]
-    print(json.dumps(dict(receipt=args.receipt,held=key,frames=clip['frame_ids'].tolist(),
+    print(json.dumps(dict(solver=solver,receipt=args.receipt,held=key,frames=clip['frame_ids'].tolist(),
                           times_s=clip['times'].tolist(),encoder_indices=clip['indices'].tolist(),
                           scores=scores,torch=str(torch.__version__),wall_s=time.monotonic()-start),
                      allow_nan=False))

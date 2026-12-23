@@ -41,7 +41,8 @@ def operate(host, session, *, reconstruction=None, trial=None, acceptance=None):
         from m31_operator import TASK as goal
         task = PROTOCOL + goal + " No delegation. At most 20 tool calls."
     if trial is not None:
-        from m36 import TASK as task, tools as trial_tools
+        from m36 import prompt, tools as trial_tools
+        task = prompt(trial.refinement)
         if trial.single:
             task = task.replace("2 or 3\ndistinct physical hypotheses, most plausible first", "exactly one physical hypothesis")
     def send(**obj):
@@ -74,7 +75,7 @@ def operate(host, session, *, reconstruction=None, trial=None, acceptance=None):
                           description="Build a metric collision proxy and mesh from current public images",
                           inputSchema=dict(type="object", properties={}, additionalProperties=False)))
     if trial is not None:
-        tools = [t for t in tools if t["name"] != "python_step"] + trial_tools(trial.single)
+        tools = [t for t in tools if t["name"] != "python_step"] + trial_tools(trial.single,trial.refinement)
     if acceptance is not None:
         from acceptance import INSTRUCTIONS, tools as acceptance_tools
         tools += acceptance_tools()
@@ -107,6 +108,11 @@ def operate(host, session, *, reconstruction=None, trial=None, acceptance=None):
                 result = reconstruction(session.call({"op": "sense"}))
                 if trial is not None and "error" not in result:
                     trial.world = reconstruction.world
+                    if (trial.versions or {}).get("compact"):
+                        from geometry_ab import compact
+                        trial.world = compact(trial.world)
+                        result["boxes_m"] = trial.world["boxes_m"]
+                        result["proxy"] = trial.world["proxy"]
                 session.record("estimate", result)
                 items = [dict(type="inputText", text=json.dumps(result))]
             elif trial is not None and p["tool"] in ("initialize","preview","push"):

@@ -23,12 +23,24 @@ then second from (-.16,y) to (x,y), tool height .029 metres. Choose x,y within
 Report limitations after both. No delegation. At most 20 tool calls."""
 
 
-def tools(single=False):
+def prompt(refinement):
+    if not refinement:
+        return TASK
+    return TASK.replace("com_x, com_y", "com_x, com_y, mass, Izz, tool_restitution").replace(
+        "the SAME subset", "the SAME subset (mass in kg overrides shared mass, Izz in kg m^2 must be physically valid, restitution in [0,1])").replace(
+        "You may compare previews.", "Compare at least two previews before each probe and explain your selection.")
+
+
+def parameters(refinement):
+    return [*SCALES, "mass","Izz","tool_restitution"] if refinement else list(SCALES)
+
+
+def tools(single=False, refinement=None):
     number = dict(type="number")
     def obj(props):
         return dict(type="object", properties=props, additionalProperties=False)
-    params = obj({k:number for k in SCALES})
-    bounds = obj({k:dict(type="array",items=number,minItems=2,maxItems=2) for k in SCALES})
+    params = obj({k:number for k in parameters(refinement)})
+    bounds = obj({k:dict(type="array",items=number,minItems=2,maxItems=2) for k in parameters(refinement)})
     note = dict(type="string",maxLength=500)
     move = dict(x=number,y=number,reason=note)
     init = dict(mass=number,hypotheses=dict(type="array",items=params,minItems=1 if single else 2,maxItems=1 if single else 3),
@@ -61,7 +73,8 @@ def compute(job):
 
 
 class Trial:
-    def __init__(self, session, worker=compute, *, versions=None, single=False):
+    def __init__(self, session, worker=compute, *, versions=None, single=False, refinement=None):
+        self.refinement = refinement
         self.versions, self.single = versions, single
         self.session, self.worker = session, worker
         self.world = self.models = self.preview = self.previous = None
@@ -73,11 +86,11 @@ class Trial:
         if name == 'initialize':
             options, bounds = args['hypotheses'], args['bounds']
             if (self.models or len(options) not in ((1,) if self.single else (2,3)) or not bounds or
-                    set(bounds)-SCALES.keys() or any(set(o)!=set(bounds) for o in options)
+                    set(bounds)-set(parameters(self.refinement)) or any(set(o)!=set(bounds) for o in options)
                     or len(set(map(digest,options))) != len(options)):
                 raise ValueError('invalid hypotheses')
             self.initial = self.models = [snapshot(self.world, initialize(
-                self.world, mass=args['mass'], opened=list(bounds), values=o, bounds=bounds))
+                self.world, mass=o.get('mass',args['mass']), opened=list(bounds), values=o, bounds=bounds))
                 for o in options]
             pose = np.eye(3)
             pose[:2,2] = self.world['origin_m'][:2]
@@ -87,7 +100,7 @@ class Trial:
         if not self.models or not all(type(v) in (float,int) and -.09 <= v <= .09 for v in xy):
             raise ValueError('initialize first and stay in bounds')
         commands = motions(bool(self.history), xy)
-        job = dict(models=self.models, poses=self.poses, versions=self.versions)
+        job = dict(models=self.models, poses=self.poses, versions=self.versions, refinement=self.refinement)
         if name == 'preview':
             result = self.worker(dict(job,op='compare',commands=commands))
             self.preview = (xy, digest(result))
@@ -113,6 +126,8 @@ class Trial:
         if len(self.history)!=2:
             raise ValueError('incomplete exploration')
         data = dict(version='m36-1', versions=self.versions, initial=self.initial, models=self.models, history=self.history)
+        if self.refinement:
+            data["refinement"] = self.refinement
         return dict(data, sha256=digest(data))
 
 

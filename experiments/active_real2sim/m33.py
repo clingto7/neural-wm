@@ -45,48 +45,31 @@ def rotation(angle):
     return torch.stack((c, -s, s, c), -1).reshape(*angle.shape, 2, 2)
 
 
-def clip_loss(world, clip, values, *, weights=None, pixels=False):
+def clip_loss(world, clip, values, *, weights=None, pixels=False, solver="legacy", renderer="soft"):
     """Return scalar loss and frame-aligned local-to-world SE(2) matrices (float64 CPU)."""
     import torch
     tensor = lambda x: torch.as_tensor(x, dtype=torch.float64)
     boxes, origin, tcp = map(tensor, (world['boxes_m'], world['origin_m'], clip['tcp']))
     center = (boxes[:, :2]+boxes[:, 3:5])/2
     half = boxes[:, 3:5]-center
-    com = torch.stack([tensor(values[k]) for k in ('com_x', 'com_y')])
-    mobility = 1/(1+tensor(values['table_friction']))
-    mu = tensor(values['tool_friction'])
-    grip = mu/(1+mu)
-    radius2 = ((boxes[:, 3:5].amax(0)-boxes[:, :2].amin(0))**2).sum()/12
-    xy, yaw = origin[:2], tensor(0.)
-    poses = [(xy, yaw)]
-    for p, delta in zip(tcp[:-1], tcp.diff(dim=0)):
-        rot = rotation(yaw)
-        offset = (p[:2]-xy) @ rot - center
-        outside = offset.abs()-half
-        distance = outside.clamp_min(0).norm(dim=1) + outside.amax(1).clamp_max(0)
-        z = p[2]-origin[2]
-        gap = torch.maximum(boxes[:, 2]-z, z-boxes[:, 5])-.024
-        # Nearest eligible box of the compound, evaluated at this tick only.
-        idx = torch.maximum(distance-.012, gap).argmin()
-        contact = torch.sigmoid((.012-distance[idx])/.002)*torch.sigmoid(-gap[idx]/.002)
-        normal = -offset[idx].sign()*torch.softmax(outside[idx]/.002, dim=0)
-        normal = normal/normal.norm().clamp_min(1e-8)
-        local = delta[:2] @ rot
-        approach = (normal @ local).clamp_min(0)
-        tangent = local-normal*(normal @ local)
-        drive = mobility*contact*(normal*approach + grip*tangent)
-        arm = (p[:2]-xy) @ rot - com
-        turn = (arm[0]*drive[1]-arm[1]*drive[0])/(radius2+arm.square().sum())
-        # Advance CoM, then recover the rotating geometry origin.
-        xy = xy + rot @ (com+drive) - rotation(yaw+turn) @ com
-        yaw = yaw+turn
-        poses.append((xy, yaw))
+    if solver == 'impulse':
+        from inertial import rollout
+        poses = rollout(boxes, origin, tcp, values)
+    elif solver == 'legacy':
+        poses = _legacy(boxes, origin, tcp, values, center, half, tensor)
+    else:
+        raise ValueError('unknown solver')
     positions, angles = zip(*(poses[i] for i in clip['indices']))
     rotations = rotation(torch.stack(angles))
     positions = torch.stack(positions)
     upper = torch.cat((rotations, positions[..., None]), dim=-1)
     transforms = torch.cat((upper, tensor([0,0,1]).expand(len(upper),1,3)), dim=1)
 
+    if renderer == "raster" and weights is not None and not pixels:
+        from raster_loss import loss as raster
+        return raster(world, clip, transforms, weights)
+    if renderer != "soft":
+        raise ValueError("expected soft or weighted raster renderer")
     # Inverse projection onto each horizontal top face. Pixels share the same
     # rays for target extraction and rasterization, including camera tilt.
     rays, eyes, targets, visibility = [], [], [], []
@@ -137,3 +120,37 @@ def clip_loss(world, clip, values, *, weights=None, pixels=False):
         return mask, predicted, target, measured, valid
     return (weights[0]*loss + weights[1]*depth_loss, transforms,
             dict(mask=loss, depth_m2=depth_loss, counts=[o['counts'] for o in observations]))
+
+
+def _legacy(boxes, origin, tcp, values, center, half, tensor):
+    import torch
+    com = torch.stack([tensor(values[k]) for k in ('com_x', 'com_y')])
+    mobility = 1/(1+tensor(values['table_friction']))
+    mu = tensor(values['tool_friction'])
+    grip = mu/(1+mu)
+    radius2 = ((boxes[:, 3:5].amax(0)-boxes[:, :2].amin(0))**2).sum()/12
+    xy, yaw = origin[:2], tensor(0.)
+    poses = [(xy, yaw)]
+    for p, delta in zip(tcp[:-1], tcp.diff(dim=0)):
+        rot = rotation(yaw)
+        offset = (p[:2]-xy) @ rot - center
+        outside = offset.abs()-half
+        distance = outside.clamp_min(0).norm(dim=1) + outside.amax(1).clamp_max(0)
+        z = p[2]-origin[2]
+        gap = torch.maximum(boxes[:, 2]-z, z-boxes[:, 5])-.024
+        # Nearest eligible box of the compound, evaluated at this tick only.
+        idx = torch.maximum(distance-.012, gap).argmin()
+        contact = torch.sigmoid((.012-distance[idx])/.002)*torch.sigmoid(-gap[idx]/.002)
+        normal = -offset[idx].sign()*torch.softmax(outside[idx]/.002, dim=0)
+        normal = normal/normal.norm().clamp_min(1e-8)
+        local = delta[:2] @ rot
+        approach = (normal @ local).clamp_min(0)
+        tangent = local-normal*(normal @ local)
+        drive = mobility*contact*(normal*approach + grip*tangent)
+        arm = (p[:2]-xy) @ rot - com
+        turn = (arm[0]*drive[1]-arm[1]*drive[0])/(radius2+arm.square().sum())
+        # Advance CoM, then recover the rotating geometry origin.
+        xy = xy + rot @ (com+drive) - rotation(yaw+turn) @ com
+        yaw = yaw+turn
+        poses.append((xy, yaw))
+    return poses
