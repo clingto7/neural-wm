@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 from xml.etree import ElementTree as ET
 import numpy as np
+from m22_sensors import calibration
 from panda import HOME, configure, ik
 from vip_push import BLOCK, fixture
 
@@ -23,14 +24,6 @@ def advance(m,d,a,b):
         mj.mj_step1(m,d)
         d.qfrc_applied[:7] = d.qfrc_bias[:7]
         mj.mj_step2(m,d)
-
-
-def calibration(m,d,name,n):
-    i = m.camera(name).id
-    f = n/(2*np.tan(np.deg2rad(m.cam_fovy[i])/2))
-    K = np.array([[f,0,n/2],[0,f,n/2],[0,0,1.]])
-    R = (d.cam_xmat[i].reshape(3,3) @ np.diag([1,-1,-1])).T
-    return K,d.cam_xpos[i].copy(),R
 
 
 def scan(path,root):
