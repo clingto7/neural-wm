@@ -1,0 +1,7 @@
+{
+  "entry": "policy.py",
+  "dependencies": {},
+  "permissions": ["L0"],
+  "feedback": "closed_loop",
+  "agent": null
+}

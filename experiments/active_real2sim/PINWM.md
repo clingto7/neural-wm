@@ -51,3 +51,45 @@ sha256sum "$D/paired/sealed.json"
 "$P" -m scripts.paired_push evaluate "$D/paired"
 "$P" -B "$R/pinwm_eval.py" "$D/paired" "$SEAL" > "$D/audit.json"
 ~~~
+
+## M4.21 · 独立 RGB PPO 补实现（#42）
+
+[论文 v2](https://arxiv.org/pdf/2504.16693v2) 式 12、IV.A、附录 A 规定以辨识值为中心做 ±10% 均匀扰动，对每个高斯单独扰动球谐参数。32 个独立 Bullet 世界共享 PPO，逐回合重新采样初态和近亲。输入只有 RGB，奖励为负平移距离减旋转距离，Push 评测 100 个回合，每回合最多 100 步。论文按成功率趋稳停止。公开仓库 99d3fde 未提供这套训练程序。
+
+本地实验是原生环境下的补实现。使用复现仓库 4145d18 的平面、双移动关节推杆和 T 形物体 URDF。训练只读 #41 的 0-single/end.json（固定第一组种子和首条推动），SHA-256 为 45ff572b2c8940d921c370f18404177a320caef6979b966e81f86edd319c5897。禁止将评测汇总、参考位姿或留出轨迹传入训练。训练使用 source 物体，替换质量、对角惯量及三方材料摩擦和恢复系数，各分量独立扰动。推杆和地面惯性沿用资产。部署使用独立加载的 target 物体，目标域奖励和终止判据仅供此原生环境的离线测试。接入共同工位须换用公开接口和私有评测协议。
+
+实现差异及开发约定：
+
+- Bullet TinyRenderer 输出 48×48 RGB，沿用采集相机。当前以物体颜色扰动近似视觉差异，没有实现 2DGS 逐高斯 SH 扰动，不能当作完整 PADC 复现。
+- 目标固定在 (−45, −25) mm，朝向 0。XY 初态在 ±8 mm、偏航在 ±0.1 rad 内独立均匀采样，拒绝与工具间隙小于 0.2 mm 的初态。每步每轴最多平移 10 mm，工作区每轴 ±150 mm，24 Hz、每步 10 个物理子步。平移欧氏距离用 m，偏航绝对误差用 rad。成功条件为同时小于 15 mm 和 0.15 rad。这些数值是本地开发配置。
+- 4 个串行向量环境，CPU 单线程，Stable Baselines3 CnnPolicy，学习率 0.0003，64 步采样，batch 64，每次更新 4 轮。仅运行 32 次更新，未达到收敛验收。保留所有结果，禁止与论文表 I 数字等同比较。
+- 首次尝试遇到 PyBullet 图像一维返回，已显式还原 RGBA。另一次 512 步预跑发现部分初态有穿透，已弃作正式对照。旧日志位于临时根目录 pin42smoke.log 和 pin42b.log。
+
+在实验目录执行。以下命令使用独立环境与新目录。曲线和部分采样参数保存在 curve.jsonl，模型与配置摘要见 manifest.json，部署日志含每一步动作、评测位姿和终止标志。相同种子下配对比较冻结 PPO 均值动作与零动作，另做随机动作诊断。
+
+~~~sh
+export D="$HOME/Documents/tmp/neural-wm-active-real2sim"
+export PIN_ASSETS="$HOME/ws/pin-wm-repro/envs/asset"
+export MPLCONFIGDIR="$D/pin42-mpl"
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+X="$D/pin42env/bin/python"
+# 仅首次准备独立环境
+uv venv --python 3.11 "$D/pin42env"
+uv pip install --python "$X" numpy==1.26.4 torch==2.15.0 pybullet==3.2.7 stable-baselines3==2.7.1 gymnasium==1.2.3
+"$X" -B -m unittest test_pinwm_ppo
+R="$D/pin42c"
+"$X" -B pinwm_ppo.py "$PIN_ASSETS" "$R" train "$D/pin41/round2-run/0-single/end.json" --envs 4 --updates 32
+"$X" -B pinwm_ppo.py "$PIN_ASSETS" "$R" evaluate --episodes 100
+"$X" -B pinwm_ppo.py "$PIN_ASSETS" "$R" evaluate --episodes 100 --sampled
+~~~
+
+2026-12-24 开发记录，训练种子 42，8192 步，训练 26.68 秒，90 个已结束训练回合中成功 13 次。冻结包摘要 6488cae485d491e863a0c58649d81cf2d0a8682548c89f06ddfe227e2c6d187f。评测种子 10000–10099，两个部署日志分别以 summary 独立检查配对、包摘要、步数和阈值。随机采样诊断在观察到确定性策略失败后追加，属于开发诊断。
+
+| 策略 | 成功数 / 100 | 平均步数（含失败） | 终点距离均值 (mm) | 终点角误差均值 (rad) |
+|---|---:|---:|---:|---:|
+| 零动作 | 0 | 100 | 49.726 | 0.04617 |
+| PPO 确定性 | 0 | 100 | 49.728 | 0.04633 |
+| 均匀随机 | 12 | 91.44 | 41.977 | 0.41824 |
+| PPO 采样 | 0 | 100 | 46.797 | 0.15433 |
+
+本次仅证明训练、导出和部署可运行。确定性均值动作在首个样例移向目标反方向，最终误差与零动作近似，采样亦未带来成功。后续需检验奖励尺度和训练收敛性，补齐渲染路径，使用新划分重新评测。
