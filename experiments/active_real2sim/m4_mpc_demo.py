@@ -18,7 +18,7 @@ def package(estimate, out, pushes):
     src = out/"src"
     src.mkdir()
     shutil.copyfile(Path(__file__).with_name("m4_mpc.py"), src/"policy.py")
-    cfg = dict(entry="policy.py", dependencies={k:version(k) for k in ("numpy","mujoco")},
+    cfg = dict(entry="policy.py", dependencies={k:version(k) for k in ("numpy","mujoco-core")},
                permissions=["L1"], feedback="closed_loop", agent=None)
     (src/"policy.json").write_text(json.dumps(cfg))
     (src/"controller.json").write_text(json.dumps(dict(pushes=pushes, boxes=estimate.saved["world"]["boxes_m"])))
