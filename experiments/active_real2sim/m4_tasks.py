@@ -116,7 +116,14 @@ def targets(task, seed, cases):
 def place_markers(model, goal):
     # Keep goal geoms fixed in the world frame, with no collision affinity.
     x, y, angle = goal
-    for name, delta in (("pose_bar", .075), ("pose_stem", -.025), ("region", 0.)):
+    rot = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+    for name in ("pose_bar", "pose_stem", "region"):
         geom = model.geom(name)
-        geom.pos[:2] = [x-delta*np.sin(angle), y+delta*np.cos(angle)]
+        geom.pos[:2] = [x, y]
+        if name != "region":
+            part = model.geom(name.removeprefix("pose_"))
+            geom.pos[:2] += rot @ part.pos[:2]
+            geom.size[:2] = part.size[:2]
+        # Compiled markers start axis-aligned. Invalidate the SAMEFRAME shortcut.
+        model.geom_sameframe[geom.id] = 0
         geom.quat[:] = [np.cos(angle/2), 0., 0., np.sin(angle/2)]
