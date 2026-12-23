@@ -47,10 +47,22 @@ def run(args, audit):
     from vip_push import BLOCK
     from vip_scan import rig as configure
 
+    shape, friction, weight = BLOCK, .3, "bottom"
+    if getattr(args, "suite", None):
+        from geometry import Solid
+        from m4_suite import select
+        if not args.m4 or not args.digest or args.entry is None:
+            raise ValueError("suite requires M4, digest and entry")
+        suite, obj = select(args.suite, args.digest, args.entry, args.task)
+        shape, friction, weight = Solid(*obj["shape"]), obj["friction"], obj["ballast"]
+        args.seed = obj["seed"]
+        args.profile, args.budget_s = suite["profile"], suite["budget_s"]
+        args.cases, args.k = suite["cases"], suite["k"]
+
     class MarkedRig(PandaRig):
         def __init__(self):
-            self.model = model(.3, shape=BLOCK, configure=lambda xml:
-                               markings(configure(xml, args.panda, "bottom", False)))
+            self.model = model(friction, shape=shape, configure=lambda xml:
+                               markings(configure(xml, args.panda, weight, False)))
             self.data = mj.MjData(self.model)
             self.rest = ik(self.model, mj.MjData(self.model), HOME, [0., -.16, .19])
 
@@ -67,16 +79,25 @@ def run(args, audit):
         contact_onsets = 0
         touching = False
 
-        def reset(xy, task):
+        def reset(xy, task, goal=None):
             nonlocal contact_ticks, contact_onsets, touching
             contact_ticks = contact_onsets = 0
             touching = False
             mj.mj_resetData(m, d)
             d.qpos[:7] = rig.rest
             d.qpos[7:9] = xy
+            if goal is not None:
+                from m4_tasks import place_markers
+                place_markers(m, goal)
             for name in ("pose_bar", "pose_stem", "region"):
                 m.geom(name).rgba[3] = float(name.split("_")[0] == task)
             mj.mj_forward(m, d)
+            if goal is not None:
+                # The same case starts with the same noise independent of prior duration.
+                sensors.noise = np.random.default_rng([args.seed, life.index,
+                                                       life.counts[life.index], 11])
+                sensors.timing = np.random.default_rng([args.seed, life.index,
+                                                        life.counts[life.index], 12])
             sensors.reset_stream()
             control.start_s = float(d.time)
 
@@ -118,12 +139,25 @@ def run(args, audit):
                 row["object_quat_wxyz"] = d.qpos[10:14].tolist()
             if row["event"] == "session":
                 row.update(profile=args.profile, budget_s=args.budget_s)
+                if getattr(args, "suite", None):
+                    row.update(suite_sha256=args.digest, entry=args.entry, asset=obj)
             emit(audit, dict(lifecycle=row))
 
-        life = Lifecycle(endpoint, reset, incident, lifecycle_event,
-                         task=args.task, protocol=args.protocol, seed=args.seed)
+        if getattr(args, "m4", False):
+            from m4_tasks import TaskSession
+            if args.protocol != "main":
+                raise ValueError("M4 requires main protocol")
+            life = TaskSession(endpoint, reset, incident, lifecycle_event, task=args.task,
+                               seed=args.seed, cases=args.cases, k=args.k)
+        else:
+            life = Lifecycle(endpoint, reset, incident, lifecycle_event,
+                             task=args.task, protocol=args.protocol, seed=args.seed)
         try:
-            serve(rig, sys.stdin, sys.stdout, audit, extensions=life.extensions())
+            if getattr(args, "realtime", False):
+                from m4_clock import serve_realtime
+                serve_realtime(rig, sys.stdin, sys.stdout, audit, life, control)
+            else:
+                serve(rig, sys.stdin, sys.stdout, audit, extensions=life.extensions())
         finally:
             if life.phase == "deployment":
                 life.event("end_attempt", reason="stream_closed")
@@ -139,6 +173,13 @@ def main():
     subs = parser.add_subparsers(dest="command", required=True)
     subs.add_parser("example")
     server = subs.add_parser("serve")
+    server.add_argument("--realtime", action="store_true")
+    server.add_argument("--m4", action="store_true")
+    server.add_argument("--suite", type=Path)
+    server.add_argument("--digest")
+    server.add_argument("--entry", type=int)
+    server.add_argument("--cases", type=int, default=2)
+    server.add_argument("--k", type=int, default=2)
     server.add_argument("--audit", type=Path, required=True)
     server.add_argument("--panda", type=Path, required=True)
     server.add_argument("--task", choices=("pose", "region"), default="pose")

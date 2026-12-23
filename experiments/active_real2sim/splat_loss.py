@@ -21,8 +21,12 @@ def render(world,frames,transforms,*,colors=None):
         K=cloud.new_tensor(frame['K'])
         K[:2,2]+=.5  # gsplat samples half-integer pixel centres
         V=cloud.new_tensor(np.linalg.inv(frame['world_T_camera']))
-        xy=xyz[:,:2] @ T[:2,:2].T+T[:2,2]
-        means=torch.cat((xy,xyz[:,2:]+world['origin_m'][2]),1)
+        if T.shape == (3, 4):
+            # M4: isotropic splats, free rigid-body transform in world metres.
+            means = xyz @ T[:, :3].T + T[:, 3]
+        else:
+            xy=xyz[:,:2] @ T[:2,:2].T+T[:2,2]
+            means=torch.cat((xy,xyz[:,2:]+world['origin_m'][2]),1)
         image,a,_=rasterization(means,q,scale,alpha,rgb,V[None],K[None],w,h,
                                 packed=False,near_plane=.04,render_mode='RGB+D')
         images.append(torch.cat((image[0],a[0]),-1))

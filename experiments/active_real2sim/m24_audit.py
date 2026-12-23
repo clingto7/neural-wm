@@ -42,7 +42,7 @@ def area(poly):
     return abs(sum(cross(p, q) for p, q in zip(poly, poly[1:] + poly[:1])))/2
 
 
-def score(task, row):
+def score(task, row, shape=None):
     xyz = np.asarray(row["object_xyz_m"], dtype=float)
     quat = np.asarray(row["object_quat_wxyz"], dtype=float)
     if xyz.shape != (3,) or not np.isfinite(xyz).all() or not np.isclose(np.linalg.norm(quat), 1):
@@ -51,7 +51,14 @@ def score(task, row):
     rotation = np.array([[1-2*(y*y+z*z), 2*(x*y-z*w), 2*(x*z+y*w)],
                          [2*(x*y+z*w), 1-2*(x*x+z*z), 2*(y*z-x*w)]])
     boxes = [((-.1,.1),(.05,.1)), ((-.025,.025),(-.1,.05))]
-    solids = [hull(np.array(list(itertools.product(*box, (-.02,.02)))) @ rotation.T
+    height = .04
+    if shape is not None:
+        w2, l2, half = shape.width/2, shape.length/2, shape.stem/2
+        boxes = [((shape.offset-w2, shape.offset+w2), (l2-shape.bar,l2)),
+                 ((-half, half), (-l2,l2-shape.bar))]
+        height = shape.height
+    target_area = sum((x1-x0)*(y1-y0) for (x0,x1),(y0,y1) in boxes)
+    solids = [hull(np.array(list(itertools.product(*box, (-height/2,height/2)))) @ rotation.T
                    + xyz[:2]) for box in boxes]
     common = clip(*solids)
     footprint = sum(map(area, solids)) - area(common)
@@ -60,7 +67,7 @@ def score(task, row):
     for box in targets:
         target = hull(np.array(list(itertools.product(*box))) + [0,.12])
         inside += sum(area(clip(s, target)) for s in solids) - area(clip(common, target))
-    denominator = footprint + .0175 - inside if task == "pose" else footprint
+    denominator = footprint + target_area - inside if task == "pose" else footprint
     return float(min(1., max(0., inside/denominator)))
 
 

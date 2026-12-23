@@ -42,6 +42,10 @@ class Lifecycle:
         return dict.fromkeys(("sense", "end_exploration", "deploy", "trajectory",
                               "end_attempt"), self.command) | dict(observe=reject, jog=reject)
 
+    def finish_attempt(self, reason):
+        self.event("end_attempt", reason=reason)
+        self.phase = "rework" if reason in ("stopped", "aborted", "timeout", "drop") else "terminated"
+
     def command(self, request, rig, record):
         op = request["op"]
         if self.phase == "terminated":
@@ -78,15 +82,16 @@ class Lifecycle:
                 self.event("end_exploration", reason=reason)
                 self.prepare()
                 return dict(phase=self.phase, task=self.task, samples=samples)
-            self.event("end_attempt" if self.phase == "deployment" else "end_exploration",
-                       reason=reason)
-            self.phase = "rework" if reason in ("drop", "timeout") else "terminated"
+            if self.phase == "deployment":
+                self.finish_attempt(reason)
+            else:
+                self.event("end_exploration", reason=reason)
+                self.phase = "terminated"
             return dict(phase=self.phase, samples=samples)
         if op == "end_attempt" and self.phase == "deployment":
             if set(request) != {"op", "reason"} or request["reason"] not in ("stopped", "timeout", "aborted"):
                 raise ValueError
-            self.event("end_attempt", reason=request["reason"])
-            self.phase = "rework"
+            self.finish_attempt(request["reason"])
             return dict(phase=self.phase)
         if request != {"op": op}:
             raise ValueError
