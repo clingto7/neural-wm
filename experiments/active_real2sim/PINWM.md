@@ -93,3 +93,51 @@ R="$D/pin42c"
 | PPO 采样 | 0 | 100 | 46.797 | 0.15433 |
 
 本次仅证明训练、导出和部署可运行。确定性均值动作在首个样例移向目标反方向，最终误差与零动作近似，采样亦未带来成功。后续需检验奖励尺度和训练收敛性，补齐渲染路径，使用新划分重新评测。
+
+### 控制变量实验与改进奖励
+
+同一套原生配置，分别开关物性扰动和颜色扰动，随机数消耗及首个初态保持一致。每回合结束自动重置，策略不同会改变每次更新所见的回合数。用 d 表示位置误差（米）、a 表示角误差（弧度）、S 表示当步成功指示量。以 C = d / 0.05 + 0.3 a 作尺度调整。paper 继续使用 −d − a，balanced 为 −C + 5S，progress 为 10(C上一步 − C当前) + 5S。后两项及动作初始对数标准差调整属于本地改动。训练奖励需要模拟器内部状态，冻结策略只接收 RGB。这些实验均未访问共同工位数据。
+
+运行上一节的环境变量导出，使用空的输出路径。下表先在种子 20000–20019 上进行开发比较，每行独立训练 8192 步，训练种子相同。零动作 0/20，平均终点误差 48.804 mm、0.05015 rad。训练列为探索策略成功数与已结束回合数，部署列为冻结确定性策略成功数。所有误差均包含失败。
+
+| 奖励 | 物性 | 颜色 | log σ 初值 | 训练 | 部署 /20 | mm | rad |
+|---|---|---|---:|---|---:|---:|---:|
+| paper | 无 | 无 | 0 | 26/103 | 0 | 41.67 | 1.364 |
+| paper | 有 | 有 | 0 | 13/90 | 0 | 48.81 | 0.050 |
+| balanced | 无 | 无 | 0 | 8/88 | 0 | 27.30 | 0.783 |
+| balanced | 有 | 无 | 0 | 28/106 | 0 | 36.66 | 0.772 |
+| balanced | 无 | 有 | 0 | 2/82 | 0 | 48.67 | 0.051 |
+| balanced | 有 | 有 | 0 | 0/80 | 0 | 48.81 | 0.050 |
+| progress | 有 | 有 | 0 | 22/97 | 4 | 45.57 | 0.661 |
+| progress | 有 | 有 | −1.5 | 39/105 | 17 | 13.33 | 0.095 |
+
+~~~sh
+fit_actor() {
+  r="$D/pin42-$1"
+  "$X" -B pinwm_ppo.py "$PIN_ASSETS" "$r" train "$D/pin41/round2-run/0-single/end.json" \
+    --seed 42 --envs 4 --updates 32 --reward "$2" --delta "$3" --color-delta "$4" --log-std "$5"
+  "$X" -B pinwm_ppo.py "$PIN_ASSETS" "$r" evaluate --seed 20000 --episodes 20
+}
+fit_actor paper-none paper 0 0 0
+fit_actor paper-both paper .1 .1 0
+fit_actor balanced-none balanced 0 0 0
+fit_actor balanced-physics balanced .1 0 0
+fit_actor balanced-visual balanced 0 .1 0
+fit_actor balanced-both balanced .1 .1 0
+fit_actor progress-0 progress .1 .1 0
+fit_actor progress--1.5 progress .1 .1 -1.5
+for name in paper-both progress-0 progress--1.5; do
+  "$X" -B pinwm_ppo.py "$PIN_ASSETS" "$D/pin42-$name" evaluate --seed 30000 --episodes 100
+done
+~~~
+
+另用种子 30000–30099 比较三个冻结双扰动模型。初始动作噪声标准差从 1 降到 exp(−1.5) 约 0.223。三个模型的原生留出集结果如下。
+
+| 配置 | 成功数 /100 | 平均步数 | mm | rad |
+|---|---:|---:|---:|---:|
+| 零动作 | 0 | 100 | 49.232 | 0.04994 |
+| paper | 0 | 100 | 49.235 | 0.05005 |
+| progress | 26 | 76.58 | 40.734 | 0.67579 |
+| progress，低动作方差 | 96 | 34.26 | 13.558 | 0.08025 |
+
+低方差模型 SHA-256 为 0598a979048cd2c4ccfc6cb0e4ea3e51a185928c2f559dee29754aeeaf8bfbb7。新种子仍来自相同且很窄的初态分布，固定资产和目标允许近似开环解。以上仅为单个训练种子的开发结论，尚不能说明视觉闭环能力、扰动的独立收益、跨目标泛化或论文结果复现。

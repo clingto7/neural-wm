@@ -22,6 +22,7 @@ from pinwm_eval import verify_materials
 GOAL = np.array([-.045, -.025])
 TICKS = 10
 SIZE = 48
+REWARDS = ("paper", "balanced", "progress")
 
 
 def sha(path):
@@ -33,12 +34,16 @@ class Push(gym.Env):
     observation_space = gym.spaces.Box(0, 255, (3, SIZE, SIZE), np.uint8)
     action_space = gym.spaces.Box(-1., 1., (2,), np.float32)
 
-    def __init__(self, assets, materials=None, delta=.1):
+    def __init__(self, assets, materials=None, delta=.1, color_delta=None, reward="paper"):
         if not 0 <= delta <= .1:
             raise ValueError("expected perturbation in [0, .1]")
         self.assets = assets
         self.materials = materials
         self.delta = delta
+        self.color_delta = delta if color_delta is None else color_delta
+        self.reward = reward
+        if not 0 <= self.color_delta <= .1 or reward not in REWARDS:
+            raise ValueError("invalid color delta or reward")
         self.client = BulletClient(connection_mode=p.DIRECT)
         self.view = p.computeViewMatrix([.3, -.3, .4], [0, -.1, 0], [0, 0, 1])
         self.proj = p.computeProjectionMatrixFOV(45, 1, .01, 100)
@@ -66,6 +71,7 @@ class Push(gym.Env):
             raise RuntimeError("no non-overlapping initial configuration")
         self.count = 0
         self.origin = [x, y, yaw]
+        self.cost = np.linalg.norm([x, y]-GOAL)/.05 + .3*abs(yaw)
         self.sample = []
         if self.materials is not None:
             def vary(v):
@@ -81,7 +87,8 @@ class Push(gym.Env):
                                   localInertiaDiagonal=vary(np.diag(mat["inertia"])).tolist())
                 c.changeDynamics(body, link, **params)
                 self.sample.append(params)
-            color = vary([.8, 0, 0]).tolist() + [1.]
+            tint = self.np_random.uniform(1-self.color_delta, 1+self.color_delta, 3)
+            color = (tint*[.8, 0, 0]).tolist() + [1.]
             c.changeVisualShape(self.obj, -1, rgbaColor=color)
             self.sample.append(color)
         return self.observe(), dict(initial=self.origin, sample=self.sample)
@@ -104,7 +111,14 @@ class Push(gym.Env):
         angle = abs(p.getEulerFromQuaternion(quat)[2])
         success = distance < .015 and angle < .15
         info = dict(m=distance, rad=angle, success=success, xy=pos[:2])
-        return self.observe(), -distance-angle, success, self.count >= 100, info
+        score = -distance-angle
+        cost = distance/.05 + .3*angle
+        if self.reward == "balanced":
+            score = -cost + 5.*success
+        elif self.reward == "progress":
+            score = 10.*(self.cost-cost) + 5.*success
+        self.cost = cost
+        return self.observe(), score, success, self.count >= 100, info
 
     def close(self):
         self.client.disconnect()
@@ -116,15 +130,17 @@ def train(args):
     if min(args.envs, args.updates) <= 0:
         raise ValueError("positive environment count and update count required")
     args.run.mkdir()
-    env = DummyVecEnv([lambda: Push(args.assets, state["active"], args.delta)]*args.envs)
+    env = DummyVecEnv([lambda: Push(args.assets, state["active"], args.delta, args.color_delta, args.reward)]*args.envs)
     try:
         model = PPO("CnnPolicy", env, device="cpu", seed=args.seed, n_steps=64,
+                    policy_kwargs=dict(log_std_init=args.log_std),
                     batch_size=64, n_epochs=4, learning_rate=.0003, verbose=0)
         start = time.monotonic()
         model.learn(total_timesteps=args.updates*64*args.envs, callback=recorder(args.run))
         model.save(args.run/"policy")
         manifest = dict(seed=args.seed, environments=args.envs, steps=model.num_timesteps,
-                        delta=args.delta, estimate_sha256=sha(args.estimate),
+                        delta=args.delta, color_delta=env.envs[0].color_delta, reward=args.reward,
+                        log_std_init=args.log_std, estimate_sha256=sha(args.estimate),
                         policy_sha256=sha(args.run/"policy.zip"), seconds=time.monotonic()-start)
         (args.run/"manifest.json").write_text(json.dumps(manifest, allow_nan=False))
         print(manifest)
@@ -234,6 +250,9 @@ if __name__ == "__main__":
     fit.add_argument("--envs", type=int, default=2)
     fit.add_argument("--updates", type=int, default=4)
     fit.add_argument("--delta", type=float, default=.1)
+    fit.add_argument("--color-delta", type=float, default=None)
+    fit.add_argument("--reward", choices=REWARDS, default="paper")
+    fit.add_argument("--log-std", type=float, default=0.)
     test = sub.add_parser("evaluate")
     test.add_argument("--sampled", action="store_true")
     test.add_argument("--seed", type=int, default=10000)
