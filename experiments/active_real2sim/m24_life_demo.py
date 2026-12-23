@@ -47,10 +47,22 @@ def run(args, audit):
     from vip_push import BLOCK
     from vip_scan import rig as configure
 
+    shape, friction, weight = BLOCK, .3, "bottom"
+    if getattr(args, "suite", None):
+        from geometry import Solid
+        from m4_suite import select
+        if not args.m4 or not args.digest or args.entry is None:
+            raise ValueError("suite requires M4, digest and entry")
+        suite, obj = select(args.suite, args.digest, args.entry, args.task)
+        shape, friction, weight = Solid(*obj["shape"]), obj["friction"], obj["ballast"]
+        args.seed = obj["seed"]
+        args.profile, args.budget_s = suite["profile"], suite["budget_s"]
+        args.cases, args.k = suite["cases"], suite["k"]
+
     class MarkedRig(PandaRig):
         def __init__(self):
-            self.model = model(.3, shape=BLOCK, configure=lambda xml:
-                               markings(configure(xml, args.panda, "bottom", False)))
+            self.model = model(friction, shape=shape, configure=lambda xml:
+                               markings(configure(xml, args.panda, weight, False)))
             self.data = mj.MjData(self.model)
             self.rest = ik(self.model, mj.MjData(self.model), HOME, [0., -.16, .19])
 
@@ -80,6 +92,12 @@ def run(args, audit):
             for name in ("pose_bar", "pose_stem", "region"):
                 m.geom(name).rgba[3] = float(name.split("_")[0] == task)
             mj.mj_forward(m, d)
+            if goal is not None:
+                # The same case starts with the same noise independent of prior duration.
+                sensors.noise = np.random.default_rng([args.seed, life.index,
+                                                       life.counts[life.index], 11])
+                sensors.timing = np.random.default_rng([args.seed, life.index,
+                                                        life.counts[life.index], 12])
             sensors.reset_stream()
             control.start_s = float(d.time)
 
@@ -121,6 +139,8 @@ def run(args, audit):
                 row["object_quat_wxyz"] = d.qpos[10:14].tolist()
             if row["event"] == "session":
                 row.update(profile=args.profile, budget_s=args.budget_s)
+                if getattr(args, "suite", None):
+                    row.update(suite_sha256=args.digest, entry=args.entry, asset=obj)
             emit(audit, dict(lifecycle=row))
 
         if getattr(args, "m4", False):
@@ -155,6 +175,9 @@ def main():
     server = subs.add_parser("serve")
     server.add_argument("--realtime", action="store_true")
     server.add_argument("--m4", action="store_true")
+    server.add_argument("--suite", type=Path)
+    server.add_argument("--digest")
+    server.add_argument("--entry", type=int)
     server.add_argument("--cases", type=int, default=2)
     server.add_argument("--k", type=int, default=2)
     server.add_argument("--audit", type=Path, required=True)

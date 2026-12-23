@@ -6,10 +6,11 @@ from pathlib import Path
 import numpy as np
 
 from m24_audit import checked, score
+from geometry import Solid
 from m4_tasks import brief, initial_xy, targets
 
 
-def overlap(task, row, goal):
+def overlap(task, row, goal, shape=None):
     # Rotate and translate both footprints into the legacy scorer's goal frame.
     x, y, angle = goal
     c, s = np.cos(angle/2), np.sin(angle/2)
@@ -18,7 +19,7 @@ def overlap(task, row, goal):
     q = [w*c+k*s, i*c+j*s, j*c-i*s, k*c-w*s]
     p = [(a-x)*np.cos(angle)+(b-y)*np.sin(angle),
          .12-(a-x)*np.sin(angle)+(b-y)*np.cos(angle), z]
-    return score(task, dict(object_xyz_m=p, object_quat_wxyz=q))
+    return score(task, dict(object_xyz_m=p, object_quat_wxyz=q), shape)
 
 
 def evaluate(records):
@@ -27,6 +28,7 @@ def evaluate(records):
     if session["event"] != "session" or session["fixture"] != "m4.1":
         raise ValueError("not an M4 audit")
     task, seed, n = session["task"], session["seed"], session["cases"]
+    shape = Solid(*session["asset"]["shape"]) if "asset" in session else None
     goals = targets(task, seed, n)
     results = [[] for _ in goals]
     frozen = active = pending = None
@@ -62,7 +64,7 @@ def evaluate(records):
         elif event == "end_attempt":
             if not active or (row["case"], row["trial"], row["attempt"]) != (idx, trial, attempts):
                 raise ValueError("attempt mismatch")
-            value = overlap(task, row, goals[idx])
+            value = overlap(task, row, goals[idx], shape)
             active.update(reason=row["reason"], score=value, time_s=row["time_s"],
                           success=row["reason"] == "stopped" and value >= brief(task)["threshold"]-1e-12)
             active = None
