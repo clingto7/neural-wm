@@ -35,7 +35,7 @@ def images(frame):
     return result
 
 
-def operate(host, session, *, reconstruction=None, trial=None, acceptance=None):
+def operate(host, session, *, reconstruction=None, trial=None, acceptance=None, workspace=None):
     task = TASK
     if reconstruction is not None:
         from m31_operator import TASK as goal
@@ -80,6 +80,9 @@ def operate(host, session, *, reconstruction=None, trial=None, acceptance=None):
         from acceptance import INSTRUCTIONS, tools as acceptance_tools
         tools += acceptance_tools()
         task = task.split("Report limitations")[0] + INSTRUCTIONS
+    if workspace is not None:
+        tools = workspace.tools()
+        task = workspace.instructions
     session.record("instructions", task)
     start = rpc(2,"thread/start",model=MODEL,ephemeral=True,environments=[],isolatedDynamicTools=True,
                 dynamicTools=tools,approvalPolicy="never",sandbox="read-only",
@@ -98,7 +101,9 @@ def operate(host, session, *, reconstruction=None, trial=None, acceptance=None):
                 raise RuntimeError("unexpected tool call")
             seen.add(p["callId"])
             session.record("tool", p)
-            if acceptance is not None and (acceptance.phase!="blind" or p["tool"]=="reveal"):
+            if workspace is not None:
+                items = workspace.handle(p["tool"], p["arguments"])
+            elif acceptance is not None and (acceptance.phase!="blind" or p["tool"]=="reveal"):
                 items = acceptance.handle(p["tool"],p["arguments"])
             elif p["tool"] == "view" and p["arguments"] == {}:
                 items = images(session.call({"op":"sense"}))
