@@ -35,9 +35,9 @@ def mjx_runner(m, impl):
     import jax
     import jax.numpy as jnp
     from mujoco import mjx
-    jax.config.update("jax_enable_x64", True)
+    jax.config.update("jax_enable_x64", impl != "warp")
     model = mjx.put_model(m, impl=impl)
-    start = mjx.make_data(model, impl=impl)
+    start = mjx.make_data(m, impl=impl)
 
     def simulate(initial, commands):
         d = start.replace(time=initial[0], qpos=initial[1:15], qvel=initial[15:])
@@ -47,7 +47,7 @@ def mjx_runner(m, impl):
         return jax.lax.scan(tick, d, commands)[1]
 
     run = jax.jit(jax.vmap(simulate))
-    return lambda x,u: np.asarray(run(x,u)), jax
+    return lambda x,u: np.asarray(run(jnp.asarray(x),jnp.asarray(u))), jax
 
 
 def bench(path, out, batch, steps, workers, repeats, backend):
