@@ -93,3 +93,11 @@ class Sensors:
             self.latest.update(frame)
         self.last = t
         return dict(self.latest)
+
+
+def calibration(m,d,name,n):
+    i = m.camera(name).id
+    f = n/(2*np.tan(np.deg2rad(m.cam_fovy[i])/2))
+    K = np.array([[f,0,n/2],[0,f,n/2],[0,0,1.]])
+    R = (d.cam_xmat[i].reshape(3,3) @ np.diag([1,-1,-1])).T
+    return K,d.cam_xpos[i].copy(),R

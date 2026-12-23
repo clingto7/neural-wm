@@ -29,7 +29,7 @@ class PandaDevice:
 
     def calibration(self, measured):
         import mujoco as mj
-        from vip_scan import calibration
+        from m22_sensors import calibration
         m = self.rig.model
         self.fk.qpos[:7] = measured
         mj.mj_forward(m, self.fk)
