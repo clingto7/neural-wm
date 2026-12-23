@@ -39,7 +39,19 @@ def visual(world, clip, poses, jac=None):
     return metrics
 
 
-def fit(saved, clip, steps):
+def direction_check(world, clip, replay, samples, p, step, gradient):
+    # Training data only. Contact switches can reverse the local descent direction.
+    rows = []
+    for h in (1e-4, .01, .1, 1.):
+        sides = [visual(world, clip, replay.predict(p + sign*h*step, samples))
+                 for sign in (-1, 1)]
+        rows.append(dict(scale=h, negative=sides[0], positive=sides[1],
+                         derivative=(sides[1]['objective']-sides[0]['objective'])/(2*h),
+                         analytic=float(gradient@step)))
+    return rows
+
+
+def fit(saved, clip, steps, *, diagnostic=False):
     replay = Replay(saved)
     world = saved['world']
     samples = motion(clip['tcp'], replay.dt)
@@ -48,6 +60,7 @@ def fit(saved, clip, steps):
     bounds = np.array([saved['belief']['bounds'][k] for k in KEYS])
     history = []
     rate = 1.
+    sign = -1
     for i in range(steps+1):
         jac, poses = replay.jac(p, samples)
         row = visual(world, clip, poses, jac)
@@ -56,13 +69,19 @@ def fit(saved, clip, steps):
             raise ValueError('nonfinite parameter derivative')
         if not i or row['objective'] < history[best]['objective']:
             best = i
+            sign = -1
             anchor, direction = p, g / max(np.linalg.norm(g), 1e-14)
         else:
-            rate *= .5
+            sign *= -1
+            if sign < 0:
+                rate *= .5
+        if diagnostic and i == 0:
+            row['direction_check'] = direction_check(world,clip,replay,samples,p,
+                                                    -scales*direction,np.array(row['gradient']))
         row.update(params=p.tolist(), accepted=best==i)
         history.append(row)
         print(i, row, flush=True)
-        p = np.clip(anchor - rate*scales*direction, *bounds.T)
+        p = np.clip(anchor + sign*rate*scales*direction, *bounds.T)
     belief = update(saved['belief'], dict(zip(KEYS, map(float, anchor))))
     return snapshot(world, belief), history, replay
 
@@ -90,7 +109,7 @@ def main(train, held, out, steps):
                         bounds=dict(zip(KEYS,[[-.045,.045],[-.06,.05],[.12,.8],[.1,.9]])))
     start = snapshot(world,belief)
     clip = load_clip(train)
-    frozen, history, replay = fit(start, clip, steps)
+    frozen, history, replay = fit(start, clip, steps, diagnostic=True)
     artifact = out/'frozen.json'
     artifact.write_text(json.dumps(frozen,allow_nan=False))
     result = dict(training=metadata(train,clip), history=history, keys=KEYS,
@@ -108,5 +127,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('train','held','out'):
         parser.add_argument(name, type=Path)
-    parser.add_argument('--steps',type=int,choices=range(1,33),default=5)
+    parser.add_argument('--steps',type=int,choices=range(1,33),default=10)
     main(**vars(parser.parse_args()))
