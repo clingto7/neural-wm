@@ -114,12 +114,17 @@ def exchange(proc, packet, deadline):
                 return json.loads(data, object_pairs_hook=unique_fields)
 
 
-def deploy(client, archive, sha256, task, *, timeout_s=30., record=None, retry=None):
+def deploy(client, archive, sha256, task, *, timeout_s=30., record=None, retry=None, isolated=False):
     """Run one attempt on an already revealed client session. No implicit retries."""
     if not math.isfinite(timeout_s) or timeout_s <= 0:
         raise ValueError("invalid wall limit")
     with tempfile.TemporaryDirectory() as work:
         cfg, binding = unpack(archive, sha256, Path(work))
+        argv = [sys.executable, "-IBu", "-c", BOOT]
+        if isolated:
+            from m4_sandbox import command
+            argv = command(BOOT)
+            binding["tools"] = "m4-mac-stdlib-v1"
         if retry is not None:
             binding["retry"] = retry
         start = client.call("deploy", **binding)
@@ -127,7 +132,7 @@ def deploy(client, archive, sha256, task, *, timeout_s=30., record=None, retry=N
             raise RuntimeError("deployment rejected")
         deadline = time.monotonic() + timeout_s
         try:
-            proc = subprocess.Popen([sys.executable, "-IBu", "-c", BOOT], cwd=work,
+            proc = subprocess.Popen(argv, cwd=work, stderr=-3 if isolated else None,
                                     stdin=-1, stdout=-1, start_new_session=True,
                                     env={"HOME": work, "PATH": os.defpath, "TMPDIR": work})
             with proc:
