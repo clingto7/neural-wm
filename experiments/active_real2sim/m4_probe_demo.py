@@ -21,7 +21,7 @@ def main(args):
            '--seed','22','--budget-s','16','--audit',str(out/'audit')]
     with subprocess.Popen(cmd, cwd=out, stdin=-1, stdout=-1, text=True) as station:
         try:
-            models = explore(TargetClient(station.stdout,station.stdin),args.panda,out)
+            models = explore(TargetClient(station.stdout,station.stdin),args.panda,out,fixed=args.fixed)
         finally:
             station.stdin.close()
         if station.wait(timeout=15):
@@ -38,4 +38,5 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     for name in ('panda','held','out'):
         p.add_argument(name,type=Path)
+    p.add_argument('--fixed', action='store_true', help='use the preset 42 mm second stroke')
     main(p.parse_args())

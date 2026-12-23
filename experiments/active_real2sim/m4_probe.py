@@ -78,7 +78,7 @@ def forecast(worlds, pose, joints, camera, commands, remaining):
                 utility=distance/max(times))
 
 
-def choose(models, poses, frame, panda, out, remaining):
+def choose(models, poses, frame, panda, out, remaining, fixed=False):
     origin = poses[:,:2].mean(0)
     direction = np.exp(1j*poses[:,2]).mean()
     if abs(direction) < 1e-6:
@@ -104,12 +104,16 @@ def choose(models, poses, frame, panda, out, remaining):
             w.close()
     safe = [c for c in candidates if c.get('utility',0)>0]
     winner = max(safe,key=lambda c:c['utility']) if safe else None
-    save(out/'choice.json', dict(start=pose, remaining_s=remaining, candidates=candidates,
+    if fixed:
+        winner = next((c for c in safe if c['y_m'] == .042), None)
+        if winner is None:
+            raise RuntimeError("fixed control unavailable")
+    save(out/'choice.json', dict(start=pose, fixed=fixed, remaining_s=remaining, candidates=candidates,
                                   selected=winner))
     return winner
 
 
-def explore(client, panda, out, steps=2, budget=16.):
+def explore(client, panda, out, steps=2, budget=16., fixed=False):
     first = out/'first.jsonl'
     clip = sweep(client,motions(False,[.019,-.032]),first)
     world = compact(build(first,out/'geometry',line=1))
@@ -119,7 +123,7 @@ def explore(client, panda, out, steps=2, budget=16.):
     rows.mkdir()
     models, poses = refine(starts(world),clip,rows,steps)
     frame = client.call('sense')
-    winner = choose(models,poses,frame,panda,rows,budget-frame['encoder']['time_s'])
+    winner = choose(models,poses,frame,panda,rows,budget-frame['encoder']['time_s'],fixed)
     if winner:
         second = out/'second.jsonl'
         extra = sweep(client,motions(True,[.065,winner['y_m']]),second)
