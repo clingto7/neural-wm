@@ -28,7 +28,11 @@ class Workspace:
 Use view for RGB before reveal. run accepts Python source (standard library only),
 cwd persists but variables reset. Read json.load(sys.stdin) to get the public frame before
 reveal. Explore with move (JSON string L0 or L1 trajectory request; L0 target 7 joint radians,
-L1 target 3 workstation metres, steps 1 ms). Save your estimate to world and call reveal.
+L1 target 3 workstation metres, steps 1 ms). All TCP positions must be inside
+[-.30,.30] x [-.30,.30] x [.024,.45] m, including the IK interpolants. Leave margin.
+Budget: 2 seconds of exploration motion including settling, then 2 wall seconds per
+deployment including startup and inference. Invalid commands abort the attempt.
+Save your estimate to world and call reveal.
 After reveal run receives the public brief, original world remains editable here.
 Create package/policy.py and package/policy.json, edit and test freely. Example policy.json:
 {"entry":"policy.py","dependencies":{},"permissions":["L0"],"feedback":"closed_loop","agent":null}
