@@ -24,6 +24,8 @@ class LoggedClient:
 
 
 class Workspace:
+    cases = 2
+    retries = 0
     instructions = """Control an unknown tabletop through public tools only. No delegation.
 Use view for RGB before reveal. run accepts Python source (standard library only),
 cwd persists but variables reset. Read json.load(sys.stdin) to get the public frame before
@@ -84,9 +86,10 @@ and deploy the same policy twice. No access to scores. Report limitations. At mo
         tag = freeze(root, archive)
         self.record("policy", dict(sha256=tag, config=cfg))
         attempts = []
-        for _ in range(2):
+        for i in range(self.cases*(1+self.retries)):
             try:
                 result = deploy(self.client, archive, tag, self.task, isolated=True,
+                                retry=None if i<self.cases else i%self.cases,
                                 record=lambda data: self.record("action", data))
             except RuntimeError as error:
                 # A late action can arrive after the station has already timed out.
@@ -96,6 +99,8 @@ and deploy the same policy twice. No access to scores. Report limitations. At mo
                 result = dict(error="command rejected or expired")
                 self.record("failed_attempt", dict(case=len(attempts), **result))
             attempts.append(result)
+            if result.get("phase") == "terminated":
+                break
         self.finished = True
         return dict(policy=tag, attempts=attempts)
 

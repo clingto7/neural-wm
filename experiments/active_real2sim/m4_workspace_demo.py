@@ -61,7 +61,7 @@ def operator(space):
             host.stdout.close()
 
 
-def run(out, panda, evaluation, independent=False, timeout=600, suite=None, task="pose", entry=4, reward=None):
+def run(out, panda, evaluation, independent=False, timeout=600, suite=None, task="pose", entry=4, reward=None, receipt=None):
     if reward and (suite or task != "pose"):
         raise ValueError("reward pilot uses development Pose only")
     out.mkdir()
@@ -74,9 +74,11 @@ def run(out, panda, evaluation, independent=False, timeout=600, suite=None, task
         from m4_suite import select
         tag = digest(suite)
         manifest, obj = select(suite, tag, entry, task)
-        if (obj["group"] != "unseen" or manifest["cases"] != 2 or
+        if (obj["group"] != "unseen" or manifest["cases"] != (3 if receipt else 2) or
                 manifest["budget_s"] != 16 or not independent):
-            raise ValueError("expected an independent two-case 16 s pilot")
+            raise ValueError("unexpected independent protocol")
+        if receipt and (tag != receipt or manifest["k"] != 2):
+            raise ValueError("formal fixture mismatch")
         args.extend(["--suite", str(suite.resolve()), "--entry", str(entry), "--digest", tag])
     def alarm(*_):
         raise TimeoutError("workspace trial deadline")
@@ -101,6 +103,9 @@ def run(out, panda, evaluation, independent=False, timeout=600, suite=None, task
             space = factory(client, out, record, here/"m24_life_demo.py", evaluation)
             stack.callback(space.close)
             if suite is not None:
+                if receipt:
+                    space.cases,space.retries = 3,1
+                    space.instructions = space.instructions.replace("same policy twice","same policy on three cases, then one retry each")
                 space.instructions += """
 Choose your own identification and policy method. Gather evidence about the effect of at least
 one exploratory motion before reveal. Save observations and predictions as a reusable JSON
@@ -134,9 +139,10 @@ if __name__ == "__main__":
     parser.add_argument("--evaluation", required=True, type=Path)
     parser.add_argument("--operator", action="store_true")
     parser.add_argument("--timeout", type=int, default=600)
+    parser.add_argument("--fixture-sha")
     parser.add_argument("--pilot", type=Path)
     parser.add_argument("--entry", type=int, default=4)
     parser.add_argument("--task", choices=("pose","region"), default="pose")
     parser.add_argument("--reward", type=Path, help="directory with world and teacher")
     args = parser.parse_args()
-    run(args.out.resolve(), args.panda.resolve(), args.evaluation, args.operator, args.timeout, args.pilot, args.task, args.entry, args.reward)
+    run(args.out.resolve(), args.panda.resolve(), args.evaluation, args.operator, args.timeout, args.pilot, args.task, args.entry, args.reward, args.fixture_sha)

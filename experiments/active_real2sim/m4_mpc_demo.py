@@ -14,10 +14,15 @@ from m4_replay import model
 from target_client import TargetClient
 
 
-def package(estimate, out, pushes):
+def package(estimate, out, pushes, side=False):
     src = out/"src"
     src.mkdir()
     shutil.copyfile(Path(__file__).with_name("m4_mpc.py"), src/"policy.py")
+    if side:
+        if pushes!=2:
+            raise ValueError("side policy requires two strokes")
+        (src/"policy.py").rename(src/"m4_mpc.py")
+        shutil.copyfile(Path(__file__).with_name("m4_side.py"), src/"policy.py")
     cfg = dict(entry="policy.py", dependencies={k:version(k) for k in ("numpy","mujoco-core")},
                permissions=["L1"], feedback="closed_loop", agent=None)
     (src/"policy.json").write_text(json.dumps(cfg))

@@ -15,7 +15,7 @@ from m4_world import export, World
 from target_client import TargetClient
 
 
-def method(client, panda, out, fixed, pushes, cases, retries, remote=None):
+def method(client, panda, out, fixed, pushes, cases, retries, remote=None, side=False):
     if remote:
         models = relay(client,out,shlex.split(remote)+(["--fixed"] if fixed else []))
     else:
@@ -25,7 +25,7 @@ def method(client, panda, out, fixed, pushes, cases, retries, remote=None):
     export(models[0],panda,out/"estimate")
     world = World(out/"estimate")
     try:
-        tag = package(world,out,pushes)
+        tag = package(world,out,pushes,side=side)
     finally:
         world.close()
     (out/"digest").write_text(tag+"\n")
@@ -62,8 +62,12 @@ def run(args):
         cmd.extend(["--suite",str(args.suite.resolve()),"--digest",args.digest,"--entry",str(args.entry)])
     with subprocess.Popen(cmd,cwd=out,stdin=-1,stdout=-1,text=True) as station:
         try:
-            method(TargetClient(station.stdout,station.stdin),panda,out,args.fixed,
-                   args.pushes,cases,args.retries,args.worker)
+            client = TargetClient(station.stdout,station.stdin)
+            if args.pin_python:
+                from pinwm_system import method as pin
+                pin(client,panda,out,args.pin_python,cases,args.retries)
+            else:
+                method(client,panda,out,args.fixed,args.pushes,cases,args.retries,args.worker,args.side)
         finally:
             station.stdin.close()
         if station.wait(timeout=15):
@@ -84,6 +88,8 @@ if __name__ == "__main__":
     p.add_argument("--digest")
     p.add_argument("--entry",type=int,default=0)
     p.add_argument("--retries",type=int,choices=[0,1],default=0)
+    p.add_argument("--pin-python",type=Path)
+    p.add_argument("--side",action="store_true")
     p.add_argument("--worker",help="trusted compute command for public m4_relay protocol")
     p.add_argument("--fixed",action="store_true")
     p.add_argument("--pushes",type=int,choices=[0,1,2],default=2)
