@@ -42,12 +42,18 @@ def capture(root,seed,side):
     load_clip(root/'public.jsonl')
 
 
-def review(path,active):
+def top_camera(path):
+    with (path/'trace').open() as stream:
+        return next(r['data']['top'] for r in map(json.loads,stream) if r['event']=='reply')
+
+
+def review(path,active,projected=False):
     data=check(path)
     frozen=json.loads((path/'model').read_text())
     first=frozen['history'][0]['result']
     second=frozen['history'][1]['result']['diagnostics']['decision']
-    rank=select(first['models'],first['poses'],json.loads((path/'visual.json').read_text()))
+    rank=select(first['models'],first['poses'],json.loads((path/'visual.json').read_text()),
+                camera=top_camera(path) if projected else None)
     chosen=rank['winner'] if active else 0
     expected=motions(True,rank['candidates'][chosen]['xy'])
     if second['command']!=expected:
@@ -69,7 +75,7 @@ def review(path,active):
             if event in ('reply','request') and len(moves)<=2:
                 prefix.append(digest(d))
     if moves[2:]!=expected or (active and (recorded!=rank or
-            second['reason']!='Gaussian displacement disagreement '+digest(rank))):
+            second['reason']!=('Projected mask separation ' if projected else 'Gaussian displacement disagreement ')+digest(rank))):
         raise ValueError('unverified probe')
     return frozen,dict(seed=data['seed'],captures=data['captures'],starts=data['starts'],
         scores=data['scores'],commands=digest(data['commands']),prefix=digest(prefix),
@@ -78,7 +84,8 @@ def review(path,active):
 
 @torch.no_grad()
 def evaluate(fixed,active,root):
-    models,details=zip(review(fixed,False),review(active,True))
+    projected=json.loads((active/'run.json').read_text()).get('active')=='projected'
+    models,details=zip(review(fixed,False,projected),review(active,True,projected))
     for k in ('seed','captures','starts','prefix','controller'):
         if details[0][k]!=details[1][k]:
             raise ValueError('unmatched '+k)
@@ -114,7 +121,8 @@ def evaluate(fixed,active,root):
                for name,group in zip(('initial','first','fixed','active'),groups)})
     # Counterfactual ranking only. Keep the same observed post-push pose
     # and point cloud, replace fitted dynamics with pre-interaction beliefs.
-    prior=select(models[1]['initial'],first[1]['poses'],json.loads((active/'visual.json').read_text()))
+    prior=select(models[1]['initial'],first[1]['poses'],json.loads((active/'visual.json').read_text()),
+                 camera=top_camera(active) if projected else None)
     return dict(fixed=details[0],active=details[1],scores=scores,prior_ranking=prior)
 
 

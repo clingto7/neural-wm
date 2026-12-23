@@ -30,6 +30,8 @@ def launch(out,seed,initial,route='compact',cache=None,guard=False,lateral=False
         method+=['--cache',str(cache)]
     if active:
         method.append('--active')
+        if active=='projected':
+            method.append('projected')
     if lateral:
         method.append('--lateral')
     if guard:
@@ -61,5 +63,5 @@ if __name__=='__main__':
     parser.add_argument('--route',choices=['compact','gaussian','mesh','mesh-depth'],default='compact')
     parser.add_argument('--cache',type=Path)
     parser.add_argument('--lateral',action='store_true')
-    parser.add_argument('--active',action='store_true')
+    parser.add_argument('--active',nargs='?',const='motion',choices=['motion','projected'],default=False)
     launch(**vars(parser.parse_args()))

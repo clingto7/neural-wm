@@ -17,8 +17,32 @@ def dispersion(states,points):
     return [float((a-b).square().sum(-1).mean().sqrt()) for a,b in combinations(tracks,2)]
 
 
+def projected_mask(xyz,frame):
+    """Approximate projected support of the cloud after the tool retracts."""
+    h,w=frame['rgb']['shape'][:2]
+    view=np.linalg.inv(frame['world_T_camera'])
+    camera=np.einsum('ij,kj->ik',xyz,view[:3,:3])+view[:3,3]
+    if not np.isfinite(camera).all() or np.any(camera[:,2]<=.04):
+        return None
+    uv=np.einsum('ij,kj->ik',camera,frame['K'])
+    u,v=np.rint(uv[:,:2]/uv[:,2:]).astype(int).T
+    if np.any((u<1)|(v<1)|(u>=w-1)|(v>=h-1)):
+        return None
+    mask=np.zeros((h,w),bool)
+    for dx in (-1,0,1):
+        for dy in (-1,0,1):
+            mask[v+dy,u+dx]=True
+    return mask
+
+
+def separation(masks):
+    if any(m is None for m in masks):
+        return None
+    return min(float((a^b).sum()/(a|b).sum()) for a,b in combinations(masks,2))
+
+
 @torch.no_grad()
-def select(models,poses,cloud):
+def select(models,poses,cloud,*,camera=None):
     if len(models)<2 or len(poses)!=len(models):
         raise ValueError('need multiple paired hypotheses')
     world=models[0]['world']
@@ -47,14 +71,28 @@ def select(models,poses,cloud):
         tcp=torch.from_numpy(path)
         # 10 Hz from the start of the horizontal stroke through retraction.
         states=[]
+        masks=[]
         for m in models:
-            samples=rollout(boxes,start,tcp,m['belief']['values'])[315:601:10]
+            trajectory=rollout(boxes,start,tcp,m['belief']['values'])
+            if camera is not None:
+                end,angle=trajectory[-1]
+                xyz=np.array(cloud,dtype=float)[:,:3].copy()
+                xyz[:,:2]=np.einsum('ij,kj->ik',(points@rotation(angle).T+end).numpy(),rot)+origin
+                xyz[:,2]+=world['origin_m'][2]
+                masks.append(projected_mask(xyz,camera))
+            samples=trajectory[315:601:10]
             pos,yaw=zip(*samples)
             states.append((torch.stack(pos),torch.stack(yaw)))
         pairs=dispersion(states,points)
         if not np.isfinite(pairs).all():
             raise ValueError('invalid probe forecast')
         candidates.append(dict(xy=xy,pair_rms_m=pairs,score_m=float(np.mean(pairs))))
-    winner=max(range(len(candidates)),key=lambda i:candidates[i]['score_m'])
+        if camera is not None:
+            candidates[-1]['min_mask_distance']=separation(masks)
+    metric='score_m' if camera is None else 'min_mask_distance'
+    eligible=[i for i,c in enumerate(candidates) if c[metric] is not None]
+    if not eligible:
+        raise ValueError('no fully visible forecast')
+    winner=max(eligible,key=lambda i:candidates[i][metric])
     return dict(models_sha256=digest(models),origin_m=origin.tolist(),yaw_rad=float(np.arctan2(s,c)),
                 candidates=candidates,winner=winner)

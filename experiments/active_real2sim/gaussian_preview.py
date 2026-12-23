@@ -31,16 +31,23 @@ def comparison(root,seed):
     data=json.loads((root/f'pair{seed}.json').read_text())
     out=Image.new('RGB',(1400,1030),BG)
     title(out,32,28,f'Gaussian probe selection    /    seed {seed}',33)
-    title(out,32,82,'Predicted motion disagreement across three physical hypotheses, in mm',21,MUTED)
+    projected='min_mask_distance' in data['active']['ranking']['candidates'][0]
+    subtitle=('Smallest pairwise projected silhouette distance after retraction, %' if projected
+              else 'Predicted motion disagreement across three physical hypotheses, in mm')
+    title(out,32,82,subtitle,21,MUTED)
     draw=ImageDraw.Draw(out)
     rank=data['active']['ranking']
     for i,c in enumerate(sorted(rank['candidates'],key=lambda x:x['xy'][1])):
         x=34+i*194
         color=LIVE if c==rank['candidates'][rank['winner']] else MODEL if c==rank['candidates'][0] else MUTED
-        length=3000*c['score_m']
+        score=c['min_mask_distance'] if projected else c['score_m']
+        if score is None:
+            title(out,x,193,'Off screen',18,color)
+            continue
+        length=min(170,(170 if projected else 3000)*score)
         title(out,x,128,f"y = {1000*c['xy'][1]:.0f} mm",18,color)
         draw.rectangle((x,167,x+length,178),fill=color)
-        title(out,x,193,f"{1000*c['score_m']:.1f}",20,color)
+        title(out,x,193,f"{(100 if projected else 1000)*score:.1f}",20,color)
     for j,key in enumerate(('fixed','active')):
         y=248+j*367
         entry=data[key]

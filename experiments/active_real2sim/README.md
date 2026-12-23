@@ -869,3 +869,35 @@ for seed in 22 23; do
   python3 -B acceptance_video.py "$r/active$seed/trace" "$r/active$seed/media"
 done
 ~~~
+
+### 同轨迹辨识与策略首推对照
+
+本机 ~/Documents/tmp/neural-wm-active-real2sim/paired.QOCvEJ，A800 工作区同名目录。训练 ab0548d。输入取上一节 fixed22、fixed23 两次探索的公开数据，保留初始同步双视角与两段连续 TCP（100 Hz，m），每段顶视图等距取 16 帧，接缝只计一次，实际 31 帧编号在 model 的 frames。仅训练端读取 input。离线评分重核输入摘要、留出命令与初始相机，留出帧号同上节。两个 seed 共四条留出轨迹，属于已使用过的开发集。
+
+本轮每组一个共同初值，质量 0.22 kg，水平质心偏移为零，桌面与工具摩擦 0.4、0.45。先在双视角前景上等权拟合 RGB（Adam 12 步，学习率 .025，偏离观测色的均方正则 .01）。高斯中心、尺度、透明度与双盒不变。随后连续重放两段，一次联合拟合，最多五次物性试步。与上一节三假设、分段更新的数据不可直接排名。
+
+| 方案 | 平均留出软轮廓误差 ↓ | 相比初值改变首推次数 / 4 |
+| --- | ---: | ---: |
+| 初值 | .111922 | 0 |
+| 原色四项 | .108502 | 1 |
+| 拟合颜色四项 | .107963 | 1 |
+| 拟合颜色七项 | .111737 | 0 |
+| 拟合颜色四项 RGB L1 | .106552 | 0 |
+
+七项增加质量、Izz 与推杆恢复系数，后者均停在零。L1 参考 pin-wm-repro 4145d18 的 rendering_loss_batch，CHW 每帧平均绝对误差求和再除以通道数。保留共用深度前景与遮挡处理、31 帧、gsplat、求解器和优化器。只比较损失，未运行 PIN-WM 原系统。首推用两次部署起点各自的真实相机记录重新规划，只有 seed 23 第二个起点的两组横向改变 4 mm，未重新部署。
+
+独立使用上节首次辨识结果，预演七个候选直到推杆退回。将高斯中心投到初始顶视相机，每点扩至 3×3 像素，排除越界候选，最大化三对预测轮廓中最小的 1−IoU。固定估计姿态，初值到更新后，seed 22 由 90 改选 70 mm，seed 23 保持 90 mm。未模拟手臂残余遮挡。在线入口为 developer_station.py 的 --route gaussian --active projected，沿用原色四参数三假设。radar SSH 握手超时，本轮只跑离线排名，未验证新动作的真实反馈。
+
+~~~sh
+# Mac。输入文件按原名传给已同步版本的 GPU 工作区，训练结果再按原名取回。
+r=$HOME/Documents/tmp/neural-wm-active-real2sim/activegs.MzV3LY
+d=$(mktemp -d "$HOME/Documents/tmp/neural-wm-active-real2sim/paired.XXXXXX")
+for s in 22 23; do
+  python3 -B paired_fit.py export "$r/fixed$s/trace" "$d/input$s"
+  python3 -B paired_score.py "$r" "$s" > "$d/rank$s"
+done
+# A800 已配置的 gsplat 环境中，C 指实验代码目录，D 指新运行目录。
+for s in 22 23; do python -B "$C/paired_fit.py" train "$D/input$s" "$D/model$s"; done
+# Mac
+for s in 22 23; do python3 -B paired_score.py "$r" "$s" --model "$d/model$s" > "$d/score$s"; done
+~~~

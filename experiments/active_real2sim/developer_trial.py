@@ -35,10 +35,11 @@ def explore(s,out,route,cache,guard,active):
         reason='archived probe'
         if active and trial.history:
             from gaussian_probe import select
-            ranking=select(trial.models,trial.poses,json.loads((out/'visual.json').read_text()))
+            ranking=select(trial.models,trial.poses,json.loads((out/'visual.json').read_text()),
+                           camera=frame['top'] if active=='projected' else None)
             s.record('probe_ranking',ranking)
             x,y=ranking['candidates'][ranking['winner']]['xy']
-            reason='Gaussian displacement disagreement '+digest(ranking)
+            reason=('Projected mask separation ' if active=='projected' else 'Gaussian displacement disagreement ')+digest(ranking)
         args=dict(x=x,y=y,reason=reason)
         s.record('preview',trial.invoke('preview',args))
         trial.invoke('push',args)
@@ -99,7 +100,7 @@ if __name__=='__main__':
     parser.add_argument('--route',choices=['compact','gaussian','mesh','mesh-depth'],default='compact')
     parser.add_argument('--cache',type=Path)
     parser.add_argument('--lateral',action='store_true')
-    parser.add_argument('--active',action='store_true')
+    parser.add_argument('--active',nargs='?',const='motion',choices=['motion','projected'],default=False)
     args=parser.parse_args()
     if args.active and args.route!='gaussian':
         parser.error('--active requires --route gaussian')
