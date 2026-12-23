@@ -14,13 +14,18 @@ from vip_host import Journal
 import visual_push as policy
 
 
-def explore(s,out,route,cache):
+def explore(s,out,route,cache,guard):
     builder=Reconstruction(out)
     frame=s.call(dict(op='sense'))
     builder(frame)
     world,renderer,worker=prepare(route,builder.world,frame,cache,out)
     s.record('geometry',world)
-    trial=Trial(s,worker=worker,refinement=dict(joint=True,steps=5,solver='impulse',renderer=renderer))
+    segments=[]
+    def record_probe(job):
+        if guard and job['op']=='advance':
+            segments.append(job['lines'])
+        return worker(job)
+    trial=Trial(s,worker=record_probe,refinement=dict(joint=True,steps=5,solver='impulse',renderer=renderer))
     trial.world=world
     keys=('com_x','com_y','table_friction','tool_friction')
     hypotheses=[dict(zip(keys,v)) for v in [(0,0,.4,.45),(-.02,.025,.25,.6),(.015,-.03,.58,.3)]]
@@ -31,14 +36,21 @@ def explore(s,out,route,cache):
         s.record('preview',trial.invoke('preview',args))
         trial.invoke('push',args)
     frozen=trial.freeze()
+    if guard:
+        from probe_guard import check_streams
+        selected,evidence=check_streams(trial.initial,trial.models,segments)
+        frozen.pop('sha256')
+        frozen.update(guarded=selected,guard=evidence)
+        frozen['sha256']=digest(frozen)
+        s.record('guard',evidence)
     (out/'model').write_text(json.dumps(frozen,allow_nan=False))
     s.record('frozen',frozen['sha256'])
     return frozen
 
 
-def execute(s,out,use_initial=False,route="compact",cache=None):
-    frozen=explore(s,out,route,cache)
-    source='initial' if use_initial else 'models'
+def execute(s,out,use_initial=False,route="compact",cache=None,guard=False):
+    frozen=explore(s,out,route,cache,guard)
+    source='initial' if use_initial else ('guarded' if guard else 'models')
     models=frozen[source]
     s.call(dict(op='end_exploration'))
     for i in range(2):
@@ -65,8 +77,10 @@ if __name__=='__main__':
     torch.set_num_threads(1)
     parser=argparse.ArgumentParser()
     parser.add_argument('out',type=Path)
-    parser.add_argument('--initial',action='store_true',help='Use the pre-fit hypotheses for planning only')
-    parser.add_argument('--route',choices=['compact','gaussian','mesh'],default='compact')
+    choice=parser.add_mutually_exclusive_group()
+    choice.add_argument('--guard',action='store_true')
+    choice.add_argument('--initial',action='store_true',help='Use the pre-fit hypotheses for planning only')
+    parser.add_argument('--route',choices=['compact','gaussian','mesh','mesh-depth'],default='compact')
     parser.add_argument('--cache',type=Path)
     args=parser.parse_args()
     out=args.out
@@ -75,7 +89,7 @@ if __name__=='__main__':
     with (out/'trace').open('x') as stream:
         s=Session(None,None,sys.stdin,sys.stdout,Journal(stream).write)
         try:
-            execute(s,out,args.initial,args.route,args.cache)
+            execute(s,out,args.initial,args.route,args.cache,args.guard)
         except Exception as e:
             s.record('failure',str(e))
             raise

@@ -27,14 +27,15 @@ def prepare(route,rows,frame,cache,out):
     if route=='gaussian':
         data=gaussians(pair,world)[0]
         field,renderer='splats','splat'
-    elif route=='mesh':
+    elif route in ('mesh','mesh-depth'):
         record=json.loads(cache.read_text())['world']
         checksum=file_hash(cache)
         source=record.get('pair_sha256',LEGACY.get(checksum))
         if source!=key or record['origin_m']!=world['origin_m']:
             raise ValueError('mesh source differs from current public camera pair')
-        world.update(boxes_m=record['boxes_m'],registration=record['registration'],
-                     proxy=record['proxy'],cache_sha256=checksum)
+        world.update(registration=record['registration'],cache_sha256=checksum)
+        if route=='mesh':
+            world.update(boxes_m=record['boxes_m'],proxy=record['proxy'])
         field,renderer,data='surface','raster',record['surface']
     else:
         raise ValueError('unknown route')

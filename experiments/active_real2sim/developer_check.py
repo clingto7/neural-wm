@@ -11,6 +11,15 @@ def check(path):
     report=json.loads((path/'evaluation').read_text())
     model=json.loads((path/'model').read_text())
     verify(model)
+    if 'guarded' in model:
+        expected=[new if flag['keep'] else old for new,old,flag in
+                  zip(model['models'],model['initial'],model['guard'])]
+        if len(expected)!=len(model['models']) or expected!=model['guarded']:
+            raise ValueError('inconsistent guard')
+    if 'visual_sha256' in model['models'][0]['world']:
+        key=digest(json.loads((path/'visual.json').read_text()))
+        if any(m['world']['visual_sha256']!=key for m in model['models']):
+            raise ValueError('visual artifact mismatch')
     if not report['session_end'] or len(report['attempts'])!=2:
         raise ValueError('incomplete run')
     state=dict(updates=[],tools=[])
@@ -58,7 +67,7 @@ def pair(fitted,initial):
     if any(a[k]!=b[k] for k in ('seed','captures','starts','fitted')):
         raise ValueError('control conditions differ')
     for x,y in zip(a['plans'],b['plans']):
-        if (x.get('model_source','models')!='models' or y['model_source']!='initial'
+        if (x.get('model_source','models') not in ('models','guarded') or y['model_source']!='initial'
                 or x['controller']!=y['controller']):
             raise ValueError('mismatched method')
     return dict(seed=a['seed'],initial=b['scores'],fitted=a['scores'],logs=[a['log'],b['log']],

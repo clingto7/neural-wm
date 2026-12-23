@@ -6,8 +6,8 @@ import subprocess
 import sys
 
 
-def launch(out,seed,initial,route='compact',cache=None):
-    if (route=='mesh') != bool(cache) or (cache and not cache.is_file()):
+def launch(out,seed,initial,route='compact',cache=None,guard=False):
+    if (route in ('mesh','mesh-depth')) != bool(cache) or (cache and not cache.is_file()):
         raise ValueError("supply a registered surface cache only for mesh")
     if route!='compact':
         import os
@@ -26,13 +26,15 @@ def launch(out,seed,initial,route='compact',cache=None):
     method+=['--route',route]
     if cache:
         method+=['--cache',str(cache)]
+    if guard:
+        method.append('--guard')
     if initial:
         method.append('--initial')
     with subprocess.Popen(ssh+[station],stdin=-1,stdout=-1) as proc:
         rc=subprocess.call(method,stdin=proc.stdout,stdout=proc.stdin)
         proc.stdin.close()
         status=proc.wait()
-    meta=dict(route=route,directory=directory,seed=seed,initial=initial,client=rc,station=status)
+    meta=dict(guard=guard,route=route,directory=directory,seed=seed,initial=initial,client=rc,station=status)
     (out/'run.json').write_text(json.dumps(meta))
     audit=(base+f'f={directory}/audit.jsonl; ~/ws/.venvs/mesh/bin/python -B '
            'code/experiments/active_real2sim/m24_audit.py "$f" '
@@ -47,7 +49,9 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('out',type=Path)
     parser.add_argument('--seed',type=int,default=22)
-    parser.add_argument('--initial',action='store_true')
-    parser.add_argument('--route',choices=['compact','gaussian','mesh'],default='compact')
+    choice=parser.add_mutually_exclusive_group()
+    choice.add_argument('--guard',action='store_true')
+    choice.add_argument('--initial',action='store_true')
+    parser.add_argument('--route',choices=['compact','gaussian','mesh','mesh-depth'],default='compact')
     parser.add_argument('--cache',type=Path)
     launch(**vars(parser.parse_args()))
