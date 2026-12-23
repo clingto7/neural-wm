@@ -91,6 +91,15 @@ class TaskSession(Lifecycle):
         if self.phase in ("development", "rework") and request["op"] == "deploy":
             return self.deploy(request)
         if self.phase == "deployment" and request["op"] in ("sense", "trajectory", "end_attempt"):
+            if request["op"] == "trajectory":
+                latest = request.get("latest") is True
+                if latest:
+                    request = {k:v for k,v in request.items() if k != "latest"}
+                reply = super().command(request, rig, record)
+                self.event("trajectory_end")
+                if latest and "samples" in reply:
+                    reply["samples"] = {k:v[-1:] for k,v in reply["samples"].items()}
+                return reply
             return super().command(request, rig, record)
         if self.phase in ("exploration", "snapshot_pending") and request["op"] == "end_exploration":
             return self.reveal(request)
