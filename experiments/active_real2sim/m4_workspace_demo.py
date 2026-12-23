@@ -61,6 +61,21 @@ def operator(space):
             host.stdout.close()
 
 
+def shutdown(station):
+    """Allow the server to flush session_end even on an operator protocol failure."""
+    if station.poll() is not None:
+        return
+    try:
+        try:
+            station.stdin.close()
+        except BrokenPipeError:
+            pass
+        station.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        station.kill()
+        station.wait()
+
+
 def run(out, panda, evaluation, independent=False, timeout=600, suite=None, task="pose", entry=4, reward=None, receipt=None):
     if reward and (suite or task != "pose"):
         raise ValueError("reward pilot uses development Pose only")
@@ -89,7 +104,7 @@ def run(out, panda, evaluation, independent=False, timeout=600, suite=None, task
         trace = stack.enter_context((out/"trace").open("x"))
         record = Journal(trace).write
         station = stack.enter_context(subprocess.Popen(args, cwd=out, stdin=-1, stdout=-1, text=True))
-        stack.callback(station.kill)
+        stack.callback(shutdown, station)
         previous = signal.signal(signal.SIGALRM, alarm)
         stack.callback(signal.signal, signal.SIGALRM, previous)
         signal.alarm(timeout)

@@ -50,8 +50,10 @@ def operate(host, session, *, reconstruction=None, trial=None, acceptance=None, 
 
     def recv():
         line = host.stdout.readline(4 << 20)
+        if not line:
+            raise RuntimeError(f"operator EOF (exit={host.poll()})")
         if not line.endswith("\n"):
-            raise RuntimeError("operator stream truncated")
+            raise RuntimeError(f"unterminated operator message ({len(line)} characters)")
         return json.loads(line)
 
     def rpc(i, method, **params):
