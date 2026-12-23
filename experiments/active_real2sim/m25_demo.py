@@ -21,6 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["example", "probe", "demo", "operator", "reconstruct", "trial", "single"])
     parser.add_argument("--acceptance",action="store_true")
+    parser.add_argument("--joint",action="store_true")
     parser.add_argument("--refine-steps",type=int,choices=range(1,9))
     parser.add_argument("--compact",action="store_true")
     parser.add_argument("--private")
@@ -28,6 +29,8 @@ def main():
     parser.add_argument("--trace", type=Path)
     parser.add_argument("--station", help="trusted radar shell command running station.py")
     args = parser.parse_args()
+    if args.joint and not args.refine_steps:
+        parser.error("--joint requires --refine-steps")
     if (args.refine_steps or args.compact) and args.mode not in ("trial","single"):
         parser.error("refinement and compact geometry require a trial")
     codes = [PROGRAM.replace("DELTA", d) for d in (".005", "-.005")]
@@ -56,6 +59,8 @@ def main():
                 refinement = None
                 if args.refine_steps:
                     refinement = dict(steps=args.refine_steps, solver="impulse",renderer="soft")
+                    if args.joint:
+                        refinement["joint"] = True
                     versions["refinement"] = refinement
                 if args.compact:
                     versions["compact"] = True

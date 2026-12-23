@@ -92,7 +92,19 @@ def interact(initial, replies, requests=None):
                 public_sha256=sha.hexdigest(), model_sha256=digest(model))
 
 
-def calibrate(model, pose, lines, *, refinement=None):
+def stitch(first, second):
+    """Continue one 100 Hz rollout, counting the common sense packet only once."""
+    if abs(first['times'][-1]-second['times'][0])>1e-6 or not np.allclose(
+            first['tcp'][-1],second['tcp'][0],atol=.002,rtol=0):
+        raise ValueError("discontinuous probe boundary")
+    out = dict(frames=first['frames']+second['frames'][1:])
+    for name in ('times','tcp','indices','frame_ids'):
+        offset = first[name][-1] if name in ('indices','frame_ids') else 0
+        out[name] = np.concatenate((first[name],second[name][1:]+offset))
+    return out
+
+
+def calibrate(model, pose, lines, *, refinement=None, previous=None):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory)/'segment.jsonl'
         path.write_text(''.join(line.rstrip('\n')+'\n' for line in lines))
@@ -100,6 +112,15 @@ def calibrate(model, pose, lines, *, refinement=None):
     sense_times = [json.loads(lines[i])['encoder']['time_s'] for i in (0, -1)]
     if not np.allclose(clip['times'][[0,-1]], sense_times, rtol=0, atol=.005001):
         raise ValueError('segment endpoints inconsistent with acquisition clock')
+    if previous:
+        if not refinement or not refinement.get('joint'):
+            raise ValueError("previous sweep requires joint refinement")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)/'previous.jsonl'
+            path.write_text(''.join(previous))
+            clip = stitch(load_clip(path),clip)
+        pose = np.eye(3)
+        pose[:2,2] = model['world']['origin_m'][:2]
     # Express both sensors in the preceding final geometry frame. This
     # preserves the oriented boxes and local CoM without re-boxing them.
     rotation, origin = pose[:2, :2], pose[:2, 2]
@@ -125,7 +146,7 @@ def calibrate(model, pose, lines, *, refinement=None):
     fit_info = None
     if refinement:
         from visual_refine import fit
-        candidate, chosen, fit_info = fit(world, belief, clip, **refinement)
+        candidate, chosen, fit_info = fit(world, belief, clip, **{k:v for k,v in refinement.items() if k!='joint'})
         before = fit_info['history'][0]['objective']
         accepted = fit_info['selected_step'] != 0
         after = fit_info['history'][fit_info['selected_step']]['objective']
@@ -159,5 +180,7 @@ def calibrate(model, pose, lines, *, refinement=None):
                 frames=clip['frame_ids'].tolist(), times_s=clip['times'].tolist(),
                 encoder_indices=clip['indices'].tolist(), torch=str(torch.__version__))
     if fit_info:
+        if previous:
+            fit_info["previous_sha256"] = hashlib.sha256(''.join(previous).encode()).hexdigest()
         info["fit"] = fit_info
     return snapshot(model['world'], candidate if accepted else belief), end, info

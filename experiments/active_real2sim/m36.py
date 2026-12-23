@@ -79,6 +79,7 @@ class Trial:
         self.session, self.worker = session, worker
         self.world = self.models = self.preview = self.previous = None
         self.history = []
+        self.last_lines = None
 
     def invoke(self, name, args):
         if self.world is None or len(self.history) >= 2 or not args['reason'].strip():
@@ -114,6 +115,9 @@ class Trial:
         sense = dict(op='sense')
         lines = [json.dumps(self.session.call(c), allow_nan=False)+'\n'
                  for c in [sense,*commands,sense]]
+        if self.refinement and self.refinement.get("joint"):
+            job["previous"] = self.last_lines
+            self.last_lines = lines
         result = self.worker(dict(job,op='advance',lines=lines,decision=decision))
         self.models, self.poses = result['models'], result['poses']
         diag = result['diagnostics']

@@ -30,11 +30,11 @@ class Playback:
         return response["data"]
 
 
-def replay(trace,out,steps):
+def replay(trace,out,steps,joint=False):
     out.mkdir()
     with trace.open() as stream,(out/'replay').open('x') as recording:
         session=Playback(stream,recording)
-        fit=dict(steps=steps,solver="impulse",renderer="soft")
+        fit=dict(steps=steps,joint=joint,solver="impulse",renderer="soft")
         trial=Trial(session,worker=run,refinement=fit)
         builder=Reconstruction(out)
         for row in session.rows:
@@ -69,6 +69,7 @@ if __name__=="__main__":
     p.add_argument('trace',type=Path)
     p.add_argument('out',type=Path)
     p.add_argument('--steps',type=int,default=5)
+    p.add_argument('--joint',action='store_true')
     args=p.parse_args()
     torch.set_num_threads(1)
-    print(replay(args.trace,args.out,args.steps))
+    print(replay(args.trace,args.out,args.steps,args.joint))

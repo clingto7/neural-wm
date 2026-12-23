@@ -40,11 +40,11 @@ def run(job):
         raise ValueError('unknown operation')
     if len(models)==1:
         from m34 import calibrate
-        selected, pose, info = calibrate(models[0],poses[0],job["lines"],refinement=refinement)
+        selected, pose, info = calibrate(models[0],poses[0],job["lines"],refinement=refinement,previous=job.get("previous"))
         return dict(models=[selected], poses=[pose.tolist()],
                     diagnostics=dict(decision=job["decision"], evidence=info,
                                      selected=selected["belief"]["values"]))
-    models, poses, info = advance(models, poses, job['lines'], job['decision'],refinement=refinement)
+    models, poses, info = advance(models, poses, job['lines'], job['decision'],refinement=refinement,previous=job.get("previous"))
     return dict(models=models, poses=[p.tolist() for p in poses], diagnostics=info)
 
 

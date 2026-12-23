@@ -6,7 +6,6 @@ from pathlib import Path
 
 import numpy as np
 
-from geometry import align
 
 
 def digest(path):
@@ -115,6 +114,7 @@ def shape(obs, masks, weights, output):
 
 
 def build(obs, masks, mesh):
+    from geometry import align
     # Hunyuan GLB is Y-up. Box prior chooses the thinnest OBB axis as vertical.
     import trimesh
 

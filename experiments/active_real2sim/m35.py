@@ -101,7 +101,7 @@ def compare(models, poses, commands, *, impulse=False):
                 samples=i+1, commands_sha256=m34.digest(commands))
 
 
-def advance(models, poses, lines, decision, *, refinement=None):
+def advance(models, poses, lines, decision, *, refinement=None, previous=None):
     """Update every ordered start on one public segment. See M35.md for the schema."""
     from m32 import snapshot, update
 
@@ -113,7 +113,7 @@ def advance(models, poses, lines, decision, *, refinement=None):
     divergence = compare(models, poses, decision['command'], impulse=bool(refinement))
     branches, fitted, ends = [], [], []
     for model, pose in zip(models, poses):
-        selected, end, info = m34.calibrate(model, pose, lines, **({"refinement": refinement} if refinement else {}))
+        selected, end, info = m34.calibrate(model, pose, lines, **({"refinement": refinement, "previous": previous} if refinement else {}))
         belief = model['belief']
         slopes = info["fit"]["history"][0]["gradient"] if refinement else {}
         for name in ([] if refinement else belief['opened']):
