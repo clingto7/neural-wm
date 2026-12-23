@@ -153,9 +153,13 @@ def deploy(client, archive, sha256, task, *, timeout_s=30., record=None, retry=N
                             raise ValueError("prohibited control level")
                         if time.monotonic() >= deadline:
                             raise TimeoutError("late action")
+                        diagnostics = action.pop("diagnostics", None)
                         if record:
-                            record(dict(attempt=start["attempt"], action=action,
-                                        decision_s=time.monotonic()-before))
+                            row = dict(attempt=start["attempt"], action=action,
+                                       decision_s=time.monotonic()-before)
+                            if diagnostics is not None:
+                                row["diagnostics"] = diagnostics
+                            record(row)
                         result = client.call(**action)
                     return result
                 finally:

@@ -132,7 +132,7 @@ def run(args, audit):
         reset([0, 0], args.task if args.protocol == "auxiliary" else None)
         def lifecycle_event(row):
             row.update(time_s=float(d.time), frame=round(d.time / plant.dt))
-            if row["event"] in ("end_attempt", "end_exploration"):
+            if row["event"] in ("end_attempt", "end_exploration", "trajectory_end"):
                 row.update(tool_object_contact_s=contact_ticks * plant.dt,
                            tool_object_contact_onsets=contact_onsets)
                 row["object_xyz_m"] = d.qpos[7:10].tolist()
