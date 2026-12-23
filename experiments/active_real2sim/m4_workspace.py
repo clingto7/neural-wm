@@ -85,8 +85,17 @@ and deploy the same policy twice. No access to scores. Report limitations. At mo
         self.record("policy", dict(sha256=tag, config=cfg))
         attempts = []
         for _ in range(2):
-            attempts.append(deploy(self.client, archive, tag, self.task, isolated=True,
-                                   record=lambda data: self.record("action", data)))
+            try:
+                result = deploy(self.client, archive, tag, self.task, isolated=True,
+                                record=lambda data: self.record("action", data))
+            except RuntimeError as error:
+                # A late action can arrive after the station has already timed out.
+                # Preserve the failure; the station alone can authorize the next case.
+                if str(error) != "station rejected command or attempt expired":
+                    raise
+                result = dict(error="command rejected or expired")
+                self.record("failed_attempt", dict(case=len(attempts), **result))
+            attempts.append(result)
         self.finished = True
         return dict(policy=tag, attempts=attempts)
 
