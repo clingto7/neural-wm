@@ -680,3 +680,45 @@ python3 -B -c 'from acceptance_overlay import *; d=Path(sys.argv[1]); outcomes(d
 ~~~
 
 影像以 10 Hz 播放，更新停留各 4 秒。replay.png 的蓝绿色边界是估计包围盒顶面投影，标注损失覆盖整个片段。outcomes.png 和 eval.json 只供实验结束后的评测者查看。该接入使用受限的轨迹策略，未训练 RL，也未验证任意外部方法的代码身份或实现跨策略的统一算力计费。
+
+### A/B/C 复验与辨识改进
+
+沿用 ADR-0006/0007。参考世界仅提供观测，估计世界重放编码器 FK。物体、seed 22、B 档、控制步长、train01 与 held01 的摘要和 16 帧索引沿用上文与 M36.md。以下实验使用已有开发样本。没有用留出分数选迭代，亦没有新的跨对象测试。Mac 目录 ~/Documents/tmp/neural-wm-active-real2sim/abc.SxChJ6。基础改动在 724fde2。
+
+**A　协议。** acceptance_check 增加单线程工具调用、阶段顺序、传感字段、预演命令、冻结与最后计划、部署权限、轨迹执行步数校验。归档 accept.gmthk6 的 50 条请求和应答经新状态机重放，日志末端摘要及两次绑定与原 eval.json 一致。原始私有审计保存在 radar，本次未重新读取。检查器专用于两次正常结束的完整会话，不能代替运行时隔离，也不能用它过滤掉失败部署。
+
+**B　几何。** geometry_ab 从同一个公开首帧重建 M31，将旧 mesh_asset.partition 应用于观测足迹。两个版本共享 0.2 kg 均匀密度初始惯量与几何坐标系。20 行盒和 2 个合并盒的面积均为 0.019 m²，足迹之间的 IoU 为 1。合并盒使用局部高度中位数，内部接触边界和高度均会变化。另设显式先验实验，重用旧 160 mm 开发场景的 SAM/Hunyuan 登记资产 m14b-mesh-v1/0/asset.npz（SHA-256 9f8c776e0cb1c0bfc0ee209b069818559f71bb44b347af1c3d2c9c1dd3c22640），假设轴对齐并按当前观测包围盒缩放。导出 prior_mesh.npz 和 prior.json。仅用后者的碰撞盒顶面做拟合，未重跑生成模型，该先验不进入盲测。
+
+**C　反传。** inertial.rollout 以 10 ms 步长积分平面质心、速度、偏航、角速度。固定 4000 N/m 工具接触刚度、12 mm 工具半径、软接触门和近似滑动阻力。最近盒选择分段可微。工具恢复系数是等效接触参数。假设刚度和固定惯量会影响质量敏感度。工具摩擦、桌面摩擦、质心 XY、质量、Izz 与工具恢复系数共七项通过短合成片段的自动微分和中心差分对照。没有验证全局可辨识性或真实材料参数精度。
+
+视觉损失为归一轮廓误差加 625 倍深度 MSE（m²），使用顶视深度提取的前景与遮挡规则。默认 soft，另支持 nvdiffrast 三角形顶面抗锯齿，未做 RGB 光度优化。visual_refine 按量纲归一梯度，在物理边界内试步，拒绝变差的提案并缩小半径。每段最多五次提案，保留该段训练目标最优状态，跨段传递物性和估计位姿。仍可能遗忘前段证据。可在 M36 的 trial --acceptance 命令追加 --compact --refine-steps 5 使用新版软渲染路径。旧入口默认保持原行为。新版预演和拟合共用动力学，预演使用命令插值，拟合使用实测轨迹。
+
+单推留出轮廓误差，列顺序为不更新、一次提案、五次提案。四参数为质心 XY 和两个摩擦。新旧求解器均采用同一新优化器。
+
+| 几何及求解器 | 初值 | 一步 | 五步 |
+| --- | ---: | ---: | ---: |
+| 20 盒 legacy 四项 | 0.391164 | 0.405670 | 0.405670 |
+| 2 盒 legacy 四项 | 0.278961 | 0.264801 | 0.208843 |
+| 20 盒 impulse 七项 | 0.158607 | 0.163009 | 0.164653 |
+| 2 盒 impulse 七项 | 0.109358 | 0.113226 | 0.113183 |
+
+2 盒 impulse 只开四项，五步 0.113173。单独的 Hunyuan 先验四项从 0.096807 到 0.099605。A800 上 nvdiffrast 0.4.0、Torch 2.6.0+cu126 的 2 盒七项从 0.119737 到 0.121378，七项起始梯度均非零。不同渲染器的损失定义和栅格边界存在差异。
+
+连续回放固定原 Agent 两次探索、三个初值及开放的四项参数。按先后次序处理公开记录，冻结后独立评分。先平均三个分支的预测轮廓，再计算留出误差。不更新、每段一次提案、每段五次提案分别为 0.115731、0.113199、0.102095。五步后各分支为 0.106375、0.116678、0.125772。第二次探索的横向转动仍有明显误差。重放原策略提案所得三分支平均前向位移约 143、108 mm，未再次执行策略。旧部署的私有原点位移与预测格点面积中心略有区别。没有新的成功率。
+
+~~~sh
+set -e
+base=$HOME/Documents/tmp/neural-wm-active-real2sim
+d=$(mktemp -d "$base/abc.XXXXXX")
+train=$base/train01.f7rwY2/public.jsonl
+held=$base/held01.Ok1ds3/public.jsonl
+python3 -B geometry_ab.py "$train" "$d/g" --prior "$base/m14b-mesh-v1/0/asset.npz"
+# rows、partition 或独立先验 prior。legacy 只用前四项。GPU 对照加 --renderer raster
+python3 -B abc_demo.py fit "$d/g/partition.json" "$train" "$d/fit" --solver impulse --steps 5 \
+  --open table_friction com_x com_y tool_friction mass Izz tool_restitution
+python3 -B abc_demo.py score "$d/fit" "$held" "$d/held"
+trace=$base/accept.gmthk6/operator
+python3 -B abc_replay.py "$trace" "$d/continuous" --steps 5 > "$d/receipt"
+python3 -B m36_score.py "$d/continuous/model" "$(cat "$d/receipt")" "$held" > "$d/score"
+python3 -B abc_plot.py "$trace" "$d/continuous/replay" "$d/comparison.png"
+~~~

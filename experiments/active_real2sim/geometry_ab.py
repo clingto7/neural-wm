@@ -51,7 +51,30 @@ def tool_path(world):
     return track.tolist()
 
 
-def build(log, out, mass=.2):
+def register_prior(world, path):
+    """Diagnostic only. Assume an already upright M1 mesh with known yaw."""
+    with np.load(path,allow_pickle=False) as data:
+        boxes = data["boxes"]
+        vertices,faces = data["vertices"],data["faces"]
+        height = float(data["height"])
+    lo, hi = boxes[:,:2]-boxes[:,2:], boxes[:,:2]+boxes[:,2:]
+    measured = np.asarray(world["boxes_m"])
+    lower, upper = measured[:,:2].min(0), measured[:,3:5].max(0)
+    h = float(np.median(measured[:,5]))
+    if (not np.isfinite(boxes).all() or not np.isfinite(vertices).all() or
+            not np.isfinite(height) or height<=0 or np.any(hi<=lo)):
+        raise ValueError("invalid legacy proxy")
+    scale = (upper-lower)/(hi.max(0)-lo.min(0))
+    def align(x):
+        return (x-lo.min(0))*scale+lower
+    proxy = np.column_stack((align(lo),np.zeros(len(lo)),align(hi),np.full(len(lo),h)))
+    mesh = np.column_stack((align(vertices[:,:2]),(vertices[:,2]/height+.5)*h))
+    result = dict(world, boxes_m=proxy.tolist(),prior="M1 registered asset, known axes",
+                  asset_sha256=m31_world.file_hash(path))
+    return result,mesh,faces
+
+
+def build(log, out, mass=.2, prior=None):
     out.mkdir(parents=True)
     rows = m31_world.build(log, out/'rows')
     alternative = compact(rows)
@@ -61,6 +84,10 @@ def build(log, out, mass=.2):
     m31_world.export(folder, alternative, frames)
     (folder/'world.json').write_text(json.dumps(alternative, indent=2))
     belief = m32.initialize(rows, mass=mass, opened=['table_friction'])
+    if prior is not None:
+        asset,verts,faces = register_prior(rows,prior)
+        np.savez_compressed(out/'prior_mesh.npz',vertices=verts,faces=faces)
+        (out/'prior.json').write_text(json.dumps(m32.snapshot(asset,belief),allow_nan=False))
     area = {}
     for name, world in [('rows', rows), ('partition', alternative)]:
         saved = m32.snapshot(world, belief)
@@ -78,5 +105,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('log', type=Path)
     parser.add_argument('out', type=Path)
+    parser.add_argument('--prior',type=Path,help='Optional separate M1 asset, disallowed for blind trials')
     parser.add_argument('--mass', type=float, default=.2)
     print(json.dumps(build(**vars(parser.parse_args())), allow_nan=False))

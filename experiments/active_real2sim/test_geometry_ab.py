@@ -37,3 +37,15 @@ class GeometryComparison(unittest.TestCase):
             track = np.array(json.loads((out/'tool.json').read_text()))
             self.assertEqual(track.shape, (500, 3))
             np.testing.assert_allclose(track[-1]-track[0], [.08, 0, 0])
+
+    def test_explicit_mesh_prior_rescales_without_mutating_observations(self):
+        world = dict(boxes_m=[[-.05,-.06,0,.03,.05,.04]],origin_m=[.1,.1,0])
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d)/'asset.npz'
+            np.savez(src,boxes=[[0.,0.,.04,.04]],height=.03,
+                     vertices=[[-.04,-.04,-.015],[.04,.04,.015]],faces=[])
+            prior,verts,_=geometry_ab.register_prior(world,src)
+            np.testing.assert_allclose(prior['boxes_m'],world['boxes_m'])
+            np.testing.assert_allclose(verts,[[-.05,-.06,0],[.03,.05,.04]])
+            self.assertNotIn("prior",world)
+            self.assertIn("prior",prior)
