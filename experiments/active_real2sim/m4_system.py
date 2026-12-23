@@ -3,19 +3,24 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import shlex
 import sys
 import time
 
 from m4_eval import evaluate
 from m4_mpc_demo import package
 from m4_package import deploy, digest
-from m4_probe import explore, save
+from m4_relay import relay
 from m4_world import export, World
 from target_client import TargetClient
 
 
-def method(client, panda, out, fixed, pushes, cases, retries):
-    models = explore(client,panda,out,fixed=fixed)
+def method(client, panda, out, fixed, pushes, cases, retries, remote=None):
+    if remote:
+        models = relay(client,out,shlex.split(remote)+(["--fixed"] if fixed else []))
+    else:
+        from m4_probe import explore
+        models = explore(client,panda,out,fixed=fixed)
     task = json.loads((out/"brief.json").read_text())
     export(models[0],panda,out/"estimate")
     world = World(out/"estimate")
@@ -58,7 +63,7 @@ def run(args):
     with subprocess.Popen(cmd,cwd=out,stdin=-1,stdout=-1,text=True) as station:
         try:
             method(TargetClient(station.stdout,station.stdin),panda,out,args.fixed,
-                   args.pushes,cases,args.retries)
+                   args.pushes,cases,args.retries,args.worker)
         finally:
             station.stdin.close()
         if station.wait(timeout=15):
@@ -66,7 +71,7 @@ def run(args):
     with (out/"audit").open() as f:
         result = evaluate(map(json.loads,f))
     result.update(seconds=time.monotonic()-t,audit_sha256=digest(out/"audit"))
-    save(out/"evaluation.json",result)
+    (out/"evaluation.json").write_text(json.dumps(result,allow_nan=False))
     print(result["first_success_rate"],result["success_at_k"],result["seconds"])
 
 
@@ -79,6 +84,7 @@ if __name__ == "__main__":
     p.add_argument("--digest")
     p.add_argument("--entry",type=int,default=0)
     p.add_argument("--retries",type=int,choices=[0,1],default=0)
+    p.add_argument("--worker",help="trusted compute command for public m4_relay protocol")
     p.add_argument("--fixed",action="store_true")
     p.add_argument("--pushes",type=int,choices=[0,1,2],default=2)
     run(p.parse_args())
