@@ -66,7 +66,7 @@ def run(out, panda, evaluation, independent=False, timeout=600):
     here = Path(__file__).resolve().parent
     args = [sys.executable, "-B", str(here/"m24_life_demo.py"), "serve", "--m4", "--realtime",
             "--panda", str(panda), "--profile", "B", "--seed", "24", "--cases", "2",
-            "--budget-s", "2", "--audit", str(out/"audit")]
+            "--budget-s", "16", "--audit", str(out/"audit")]
     def alarm(*_):
         raise TimeoutError("workspace trial deadline")
 

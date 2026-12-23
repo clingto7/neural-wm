@@ -30,7 +30,7 @@ cwd persists but variables reset. Read json.load(sys.stdin) to get the public fr
 reveal. Explore with move (JSON string L0 or L1 trajectory request; L0 target 7 joint radians,
 L1 target 3 workstation metres, steps 1 ms). All TCP positions must be inside
 [-.30,.30] x [-.30,.30] x [.024,.45] m, including the IK interpolants. Leave margin.
-Budget: 2 seconds of exploration motion including settling, then 2 wall seconds per
+Budget: 16 seconds of exploration motion including settling, then 16 wall seconds per
 deployment including startup and inference. Invalid commands abort the attempt.
 Save your estimate to world and call reveal.
 After reveal run receives the public brief, original world remains editable here.
