@@ -59,10 +59,17 @@ def run(args, audit):
         args.profile, args.budget_s = suite["profile"], suite["budget_s"]
         args.cases, args.k = suite["cases"], suite["k"]
 
+    bullet = getattr(args, "bullet", False)
+    def station_xml(xml):
+        xml = markings(configure(xml, args.panda, weight, False))
+        if bullet:
+            from m4_bullet import without_pairs
+            return without_pairs(xml)
+        return xml
+
     class MarkedRig(PandaRig):
         def __init__(self):
-            self.model = model(friction, shape=shape, configure=lambda xml:
-                               markings(configure(xml, args.panda, weight, False)))
+            self.model = model(friction, shape=shape, configure=station_xml)
             self.data = mj.MjData(self.model)
             self.rest = ik(self.model, mj.MjData(self.model), HOME, [0., -.16, .19])
 
@@ -71,7 +78,11 @@ def run(args, audit):
     device = PandaDevice(rig)
     try:
         sensors = Sensors(device, args.profile, args.seed, ready_at_reset=True)
-        plant = PandaPlant(rig)
+        if bullet:
+            from m4_bullet import BulletPlant
+            plant = BulletPlant(rig, friction)
+        else:
+            plant = PandaPlant(rig)
         control = Trajectories(plant, args.budget_s)
         endpoint = Station(sensors, control.settled)
 
@@ -98,6 +109,8 @@ def run(args, audit):
                                                        life.counts[life.index], 11])
                 sensors.timing = np.random.default_rng([args.seed, life.index,
                                                         life.counts[life.index], 12])
+            if bullet:
+                plant.reset()
             sensors.reset_stream()
             control.start_s = float(d.time)
 
@@ -109,6 +122,8 @@ def run(args, audit):
             nonlocal contact_ticks, contact_onsets, touching
             current = any(c.dist <= 0 and set(m.geom_bodyid[c.geom]) == {block, tool}
                           for c in d.contact)
+            if bullet:
+                current = plant.touching
             contact_ticks += int(current)
             contact_onsets += int(current and not touching)
             touching = current
@@ -132,12 +147,14 @@ def run(args, audit):
         reset([0, 0], args.task if args.protocol == "auxiliary" else None)
         def lifecycle_event(row):
             row.update(time_s=float(d.time), frame=round(d.time / plant.dt))
-            if row["event"] in ("end_attempt", "end_exploration"):
+            if row["event"] in ("end_attempt", "end_exploration", "trajectory_end"):
                 row.update(tool_object_contact_s=contact_ticks * plant.dt,
                            tool_object_contact_onsets=contact_onsets)
                 row["object_xyz_m"] = d.qpos[7:10].tolist()
                 row["object_quat_wxyz"] = d.qpos[10:14].tolist()
             if row["event"] == "session":
+                if bullet:
+                    row.update(contact_engine="pybullet")
                 row.update(profile=args.profile, budget_s=args.budget_s)
                 if getattr(args, "suite", None):
                     row.update(suite_sha256=args.digest, entry=args.entry, asset=obj)
@@ -165,6 +182,8 @@ def run(args, audit):
                 life.event("end_exploration", reason="stream_closed")
             life.event("session_end")
     finally:
+        if bullet and "plant" in locals():
+            plant.close()
         device.renderer.close()
 
 
@@ -174,6 +193,7 @@ def main():
     subs.add_parser("example")
     server = subs.add_parser("serve")
     server.add_argument("--realtime", action="store_true")
+    server.add_argument("--bullet", action="store_true")
     server.add_argument("--m4", action="store_true")
     server.add_argument("--suite", type=Path)
     server.add_argument("--digest")
