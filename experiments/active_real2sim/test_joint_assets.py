@@ -3,7 +3,7 @@ from unittest.mock import patch
 import numpy as np
 from m34 import stitch
 from public_asset import samples
-from visual_push import locate,split,finish
+from visual_push import measure,split,finish
 
 
 class JointTests(unittest.TestCase):
@@ -39,9 +39,9 @@ class JointTests(unittest.TestCase):
     def test_bounded_correction(self):
         with patch('visual_push.decode_camera',return_value=(np.zeros((20,20,3)),None)):
             with self.assertRaises(ValueError):
-                locate({}, {})
-        p=dict(goal=[.2,.1],selected=dict(start=[0,-.18],end=[.01,.01]))
-        with patch('visual_push.locate',return_value=np.zeros(2)):
-            action,_=finish(p,{},None)
+                measure({}, {})
+        p=dict(heading=0.,goal=[.2,.1],selected=dict(start=[0,-.18],end=[.01,.01]))
+        with patch('visual_push.measure',return_value=(np.zeros(2),-.1)):
+            action,_=finish(p,{},dict(boxes_m=[[0,-.12]]))
         self.assertLessEqual(np.max(abs(np.array(action['waypoints'][0]['target'][:2])-[.01,.01])),.015001)
         self.assertEqual(len(split(p)),2)

@@ -5,7 +5,7 @@ from acceptance import commands
 from m35 import _path
 
 
-def locate(frame,world,goal=False):
+def measure(frame,world,goal=False):
     """Align the top edge of the reconstructed footprint in the marked table frame."""
     rgb,_=decode_camera(frame)
     r,g,b=rgb.astype(float).transpose(2,0,1)
@@ -18,8 +18,18 @@ def locate(frame,world,goal=False):
     T=np.asarray(frame['world_T_camera'])
     rays=np.einsum('ni,ji,kj->nk',np.column_stack((u,v,np.ones_like(u))),np.linalg.inv(frame['K']),T[:3,:3])
     xy=T[:2,3]+rays[:,:2]*((h-T[2,3])/rays[:,2:3])
-    lo,hi=np.quantile(xy,[.01,.99],axis=0)
-    return np.array([(lo[0]+hi[0]-boxes[:,0].min()-boxes[:,3].max())/2,hi[1]-boxes[:,4].max()])
+    if not np.isfinite(xy).all() or len(np.unique(u))<10:
+        raise ValueError("insufficient edge support")
+    # Top envelope per image column, robust against the arm covering the stem.
+    cols,ids=np.unique(u,return_index=True)
+    edge=xy[ids[2:-2]]
+    slope,intercept=np.polyfit(edge[:,0],edge[:,1],1)
+    yaw=np.arctan(slope)
+    c,s=np.cos(yaw),np.sin(yaw)
+    x=(xy[:,0].min()+xy[:,0].max())*.5
+    upper=np.array([x,slope*x+intercept])
+    anchor=np.array([(boxes[:,0].min()+boxes[:,3].max())/2,boxes[:,4].max()])
+    return upper-np.array([[c,-s],[s,c]])@anchor,yaw
 
 
 def predict(model,origin,path):
@@ -33,15 +43,15 @@ def predict(model,origin,path):
 
 def initial(models,frame):
     world=models[0]['world']
-    origin=locate(frame,world)
-    goal=locate(frame,world,True)
+    origin,_=measure(frame,world)
+    goal,heading=measure(frame,world,True)
     base=min(world['boxes_m'],key=lambda x:x[1])
     contact=origin+[(base[0]+base[3])/2,base[1]-.012]
     delta=goal-origin
     if delta[1]<.04:
         raise ValueError("outside forward push regime")
     options=[]
-    for dx in (-.008,0.,.008):
+    for dx in (-.008,-.004,0.,.004,.008):
         for dy in (-.009,0.,.009):
             a=contact+[dx,-.024]
             b=contact+[dx+delta[0]*.5,delta[1]+dy]
@@ -49,11 +59,11 @@ def initial(models,frame):
                 continue
             path=_path(commands(a.tolist(),b.tolist()),10)
             pred=np.stack([predict(m,origin,path) for m in models])
-            cost=np.linalg.norm(pred[:,:2]-goal,axis=1)+.09*abs(pred[:,2])
+            cost=np.linalg.norm(pred[:,:2]-goal,axis=1)+.16*abs(pred[:,2]-heading)
             options.append(dict(start=a.tolist(),end=b.tolist(),predictions=pred.tolist(),
                                 cost_m=float(cost.mean())))
     best=min(options,key=lambda o:o['cost_m'])
-    return dict(origin=origin.tolist(),goal=goal.tolist(),options=options,selected=best)
+    return dict(origin=origin.tolist(),goal=goal.tolist(),heading=float(heading),options=options,selected=best)
 
 
 def split(plan):
@@ -65,12 +75,15 @@ def split(plan):
 
 def finish(plan,frame,world):
     # Reobserve after the tool settles, while it remains down.
-    here=locate(frame,world)
+    here,yaw=measure(frame,world)
     mid=np.array(split(plan)[1]['waypoints'][0]['target'][:2])
     correction=np.asarray(plan['goal'])-here
     nominal=np.array(plan['selected']['end'])
-    end=mid+np.array([.45,1.])*correction
+    # Push laterally at the lower end to counter the observed rotation.
+    lever=abs(min(box[1] for box in world['boxes_m']))
+    end=mid+np.array([.30,1.])*correction
+    end[0]+=lever*(plan['heading']-yaw)
     end=np.clip(nominal+np.clip(end-nominal,-.015,.015),-.22,.22)
     _,action=commands(plan['selected']['start'],end.tolist())
     action['waypoints'][0]['steps']=1050
-    return action,here.tolist()
+    return action,dict(origin=here.tolist(),yaw_rad=float(yaw))

@@ -83,7 +83,10 @@ def main(log,out,weights=None,device='cpu',steps=12,resolution=128,raw=None):
     np.savez_compressed(out/'metric.npz',vertices=asset.vertices+[0,0,h/2],faces=asset.faces)
     info.update(raw_sha256=file_hash(raw),faces=len(asset.faces),height_m=h)
     print(info,flush=True)
-    save(dict(world,boxes_m=boxes,proxy='registered-hunyuan',registration=info),out,'mesh.json')
+    proxy=dict(world,boxes_m=boxes,proxy='registered-hunyuan',registration=info)
+    save(proxy,out,'mesh.json')
+    surface=dict(vertices=(asset.vertices+[0,0,h/2]).tolist(),faces=asset.faces.tolist())
+    save(dict(proxy,surface=surface),out,'surface.json')
 
 
 if __name__=='__main__':

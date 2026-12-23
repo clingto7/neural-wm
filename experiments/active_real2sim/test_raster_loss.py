@@ -40,6 +40,18 @@ class RasterLoss(unittest.TestCase):
         grad, = torch.autograd.grad(pixel[0], poses)
         self.assertAlmostEqual(grad[0, 0, 2].item(), 50/.95)
 
+    def test_surface(self):
+        import torch
+        from raster_loss import _project
+        poses=torch.eye(3,dtype=torch.float64)[None]
+        surface=dict(vertices=[[0,0,.03],[.01,0,.03],[0,.01,.025]],faces=[[0,1,2]])
+        w=dict(self.world,surface=surface)
+        vertices,faces,*_=_project(w,[camera(0)],poses)
+        np.testing.assert_allclose(vertices[0,:,3],[.96,.96,.965])
+        surface['faces']=[[0,1,3]]
+        with self.assertRaises(ValueError):
+            _project(w,[camera(0)],poses)
+
     def test_cuda_gradient_to_cpu(self):
         import torch
         from raster_loss import loss

@@ -49,7 +49,7 @@ def execute(s,out):
             if 'phase' in s.call(command):
                 return
         action,here=policy.finish(plan,s.call(dict(op='sense'))['top'],models[0]['world'])
-        s.record('feedback',dict(origin=here,action=action))
+        s.record('feedback',dict(**here,action=action))
         if 'phase' in s.call(action):
             return
         s.call(dict(op='sense'))
