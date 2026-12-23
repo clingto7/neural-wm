@@ -35,7 +35,7 @@ def images(frame):
     return result
 
 
-def operate(host, session, *, reconstruction=None, trial=None):
+def operate(host, session, *, reconstruction=None, trial=None, acceptance=None):
     task = TASK
     if reconstruction is not None:
         from m31_operator import TASK as goal
@@ -75,6 +75,10 @@ def operate(host, session, *, reconstruction=None, trial=None):
                           inputSchema=dict(type="object", properties={}, additionalProperties=False)))
     if trial is not None:
         tools = [t for t in tools if t["name"] != "python_step"] + trial_tools(trial.single)
+    if acceptance is not None:
+        from acceptance import INSTRUCTIONS, tools as acceptance_tools
+        tools += acceptance_tools()
+        task = task.split("Report limitations")[0] + INSTRUCTIONS
     session.record("instructions", task)
     start = rpc(2,"thread/start",model=MODEL,ephemeral=True,environments=[],isolatedDynamicTools=True,
                 dynamicTools=tools,approvalPolicy="never",sandbox="read-only",
@@ -89,11 +93,13 @@ def operate(host, session, *, reconstruction=None, trial=None):
         method, p = msg.get("method"), msg.get("params", {})
         if "id" in msg:
             if (method != "item/tool/call" or p["threadId"] != tid or p["turnId"] != turn
-                    or p["callId"] in seen or len(seen) >= 20 or p.get("namespace") is not None):
+                    or p["callId"] in seen or len(seen) >= (24 if acceptance else 20) or p.get("namespace") is not None):
                 raise RuntimeError("unexpected tool call")
             seen.add(p["callId"])
             session.record("tool", p)
-            if p["tool"] == "view" and p["arguments"] == {}:
+            if acceptance is not None and (acceptance.phase!="blind" or p["tool"]=="reveal"):
+                items = acceptance.handle(p["tool"],p["arguments"])
+            elif p["tool"] == "view" and p["arguments"] == {}:
                 items = images(session.call({"op":"sense"}))
             elif p["tool"] == "reconstruct" and reconstruction is not None and p["arguments"] == {}:
                 if trial is not None and trial.world is not None:

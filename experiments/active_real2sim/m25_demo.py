@@ -20,6 +20,7 @@ print(json.dumps(dict(op='trajectory', level='L0', waypoints=[dict(steps=100,tar
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["example", "probe", "demo", "operator", "reconstruct", "trial", "single"])
+    parser.add_argument("--acceptance",action="store_true")
     parser.add_argument("--private")
     parser.add_argument("--evaluation")
     parser.add_argument("--trace", type=Path)
@@ -63,13 +64,22 @@ def main():
                 trial = None
                 if args.mode in ("trial","single"):
                     trial = Trial(session, versions=versions, single=args.mode=="single")
-                operate(host, session, reconstruction=reconstruction, trial=trial)
+                integrated = None
+                if args.acceptance:
+                    from acceptance import Run
+                    if args.mode!="trial":
+                        raise ValueError("acceptance requires trial")
+                    integrated = Run(trial,models)
+                operate(host, session, reconstruction=reconstruction, trial=trial, acceptance=integrated)
+                if integrated and integrated.n!=2:
+                    raise RuntimeError("incomplete deployment pair")
                 if trial is not None:
                     import json
                     frozen = trial.freeze()
                     with args.trace.with_suffix(".frozen").open("x") as out:
                         json.dump(frozen, out, allow_nan=False)
-                    record("frozen", frozen["sha256"])
+                    if not integrated:
+                        record("frozen", frozen["sha256"])
             else:
                 for code in codes:
                     session.step(code)

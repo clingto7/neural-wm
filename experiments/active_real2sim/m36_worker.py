@@ -15,6 +15,21 @@ def run(job):
         if current != job["versions"]["radar"]:
             raise RuntimeError("worker revision changed during trial")
     models = job['models']
+    if job["op"]=="forecast":
+        from m35 import _path, _masks, GRID_M
+        path = _path(job["commands"])
+        pose = np.eye(3)
+        pose[:2,2] = job["origin"]
+        predictions = []
+        for model in models:
+            masks = _masks(model,pose,path)
+            initial = np.asarray(list(next(masks)))
+            for mask in masks:
+                final = np.asarray(list(mask))
+            predictions.append(dict(centroid_shift_m=((final.mean(0)-initial.mean(0))*GRID_M).tolist(),
+                                    final_min_m=(final.min(0)*GRID_M).tolist(),
+                                    final_max_m=(final.max(0)*GRID_M).tolist()))
+        return dict(predictions=predictions, samples_per_model=len(path))
     poses = list(np.asarray(job['poses'], dtype=float))
     if job['op'] == 'compare':
         if len(models)==1:
