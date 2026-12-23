@@ -6,7 +6,9 @@ import subprocess
 import sys
 
 
-def launch(out,seed,initial,route='compact',cache=None,guard=False,lateral=False):
+def launch(out,seed,initial,route='compact',cache=None,guard=False,lateral=False,active=False):
+    if active and route!='gaussian':
+        raise ValueError('active probes require Gaussian observations')
     if (route in ('mesh','mesh-depth')) != bool(cache) or (cache and not cache.is_file()):
         raise ValueError("supply a registered surface cache only for mesh")
     if route!='compact':
@@ -26,6 +28,8 @@ def launch(out,seed,initial,route='compact',cache=None,guard=False,lateral=False
     method+=['--route',route]
     if cache:
         method+=['--cache',str(cache)]
+    if active:
+        method.append('--active')
     if lateral:
         method.append('--lateral')
     if guard:
@@ -36,7 +40,7 @@ def launch(out,seed,initial,route='compact',cache=None,guard=False,lateral=False
         rc=subprocess.call(method,stdin=proc.stdout,stdout=proc.stdin)
         proc.stdin.close()
         status=proc.wait()
-    meta=dict(lateral=lateral,guard=guard,route=route,directory=directory,seed=seed,initial=initial,client=rc,station=status)
+    meta=dict(active=active,lateral=lateral,guard=guard,route=route,directory=directory,seed=seed,initial=initial,client=rc,station=status)
     (out/'run.json').write_text(json.dumps(meta))
     audit=(base+f'f={directory}/audit.jsonl; ~/ws/.venvs/mesh/bin/python -B '
            'code/experiments/active_real2sim/m24_audit.py "$f" '
@@ -57,4 +61,5 @@ if __name__=='__main__':
     parser.add_argument('--route',choices=['compact','gaussian','mesh','mesh-depth'],default='compact')
     parser.add_argument('--cache',type=Path)
     parser.add_argument('--lateral',action='store_true')
+    parser.add_argument('--active',action='store_true')
     launch(**vars(parser.parse_args()))

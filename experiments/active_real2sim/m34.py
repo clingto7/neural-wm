@@ -104,6 +104,17 @@ def stitch(first, second):
     return out
 
 
+def visible_clip(clip, missing):
+    """Allow one bracketed missing observation, never truncate measured motion."""
+    if not missing:
+        return clip
+    if len(missing)!=1 or not 0<missing[0]<len(clip['frames'])-1:
+        raise ValueError('no visible foreground')
+    i=missing[0]
+    return dict(clip,frames=clip['frames'][:i]+clip['frames'][i+1:],
+                **{k:np.delete(clip[k],i) for k in ('times','indices','frame_ids')})
+
+
 def calibrate(model, pose, lines, *, refinement=None, previous=None):
     with tempfile.TemporaryDirectory() as directory:
         path = Path(directory)/'segment.jsonl'
@@ -128,7 +139,8 @@ def calibrate(model, pose, lines, *, refinement=None, previous=None):
     if not np.isfinite(clip['tcp']).all():
         raise ValueError('invalid encoder')
     world = dict(model['world'], origin_m=[0., 0., model['world']['origin_m'][2]])
-    for frame in clip['frames']:
+    missing=[]
+    for index,frame in enumerate(clip['frames']):
         camera = np.array(frame['world_T_camera'], dtype=float)
         camera[:2, 3] = rotation.T @ (camera[:2, 3]-origin)
         camera[:2, :3] = rotation.T @ camera[:2, :3]
@@ -139,7 +151,11 @@ def calibrate(model, pose, lines, *, refinement=None, previous=None):
         height = camera[2,3] + (rays @ camera[2,:3])*depth - world['origin_m'][2]
         ceiling = max(box[5] for box in world['boxes_m'])+.012
         if not np.any((depth>0) & (height>.008) & (height<=ceiling)):
-            raise ValueError('no visible foreground')
+            if not refinement or refinement.get('renderer')!='splat':
+                raise ValueError('no visible foreground')
+            missing.append(index)
+    omitted=[dict(frame=int(clip['frame_ids'][i]),time_s=float(clip['times'][i])) for i in missing]
+    clip=visible_clip(clip,missing)
     import torch
     torch.set_num_threads(1)
     belief = model['belief']
@@ -180,6 +196,8 @@ def calibrate(model, pose, lines, *, refinement=None, previous=None):
                 frames=clip['frame_ids'].tolist(), times_s=clip['times'].tolist(),
                 encoder_indices=clip['indices'].tolist(), torch=str(torch.__version__))
     if fit_info:
+        if omitted:
+            fit_info['omitted_foreground']=omitted
         if previous:
             fit_info["previous_sha256"] = hashlib.sha256(''.join(previous).encode()).hexdigest()
         info["fit"] = fit_info

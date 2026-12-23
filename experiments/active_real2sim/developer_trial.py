@@ -1,4 +1,4 @@
-"""Fixed development probes and feedback controller, no Agent or evaluator."""
+"""Development probes and feedback controller, no Agent or evaluator."""
 import json
 from pathlib import Path
 import argparse
@@ -14,7 +14,7 @@ from vip_host import Journal
 import visual_push as policy
 
 
-def explore(s,out,route,cache,guard):
+def explore(s,out,route,cache,guard,active):
     builder=Reconstruction(out)
     frame=s.call(dict(op='sense'))
     builder(frame)
@@ -32,7 +32,14 @@ def explore(s,out,route,cache,guard):
     trial.invoke('initialize',dict(bounds=dict(zip(keys,[[-.045,.045],[-.06,.05],[.12,.8],[.1,.9]])),
                                    mass=.22,hypotheses=hypotheses,reason='archived starts'))
     for x,y in [(.019,-.032),(.065,.042)]:
-        args=dict(x=x,y=y,reason='archived probe')
+        reason='archived probe'
+        if active and trial.history:
+            from gaussian_probe import select
+            ranking=select(trial.models,trial.poses,json.loads((out/'visual.json').read_text()))
+            s.record('probe_ranking',ranking)
+            x,y=ranking['candidates'][ranking['winner']]['xy']
+            reason='Gaussian displacement disagreement '+digest(ranking)
+        args=dict(x=x,y=y,reason=reason)
         s.record('preview',trial.invoke('preview',args))
         trial.invoke('push',args)
     frozen=trial.freeze()
@@ -48,8 +55,8 @@ def explore(s,out,route,cache,guard):
     return frozen
 
 
-def execute(s,out,use_initial=False,route="compact",cache=None,guard=False,lateral=False):
-    frozen=explore(s,out,route,cache,guard)
+def execute(s,out,use_initial=False,route="compact",cache=None,guard=False,lateral=False,active=False):
+    frozen=explore(s,out,route,cache,guard,active)
     source='initial' if use_initial else ('guarded' if guard else 'models')
     models=frozen[source]
     s.call(dict(op='end_exploration'))
@@ -92,14 +99,17 @@ if __name__=='__main__':
     parser.add_argument('--route',choices=['compact','gaussian','mesh','mesh-depth'],default='compact')
     parser.add_argument('--cache',type=Path)
     parser.add_argument('--lateral',action='store_true')
+    parser.add_argument('--active',action='store_true')
     args=parser.parse_args()
+    if args.active and args.route!='gaussian':
+        parser.error('--active requires --route gaussian')
     out=args.out
     out.mkdir()
     (out/'controller.py').write_bytes(Path(policy.__file__).read_bytes())
     with (out/'trace').open('x') as stream:
         s=Session(None,None,sys.stdin,sys.stdout,Journal(stream).write)
         try:
-            execute(s,out,args.initial,args.route,args.cache,args.guard,args.lateral)
+            execute(s,out,args.initial,args.route,args.cache,args.guard,args.lateral,args.active)
         except Exception as e:
             s.record('failure',str(e))
             raise
