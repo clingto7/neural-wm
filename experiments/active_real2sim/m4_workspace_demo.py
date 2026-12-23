@@ -61,12 +61,21 @@ def operator(space):
             host.stdout.close()
 
 
-def run(out, panda, evaluation, independent=False, timeout=600):
+def run(out, panda, evaluation, independent=False, timeout=600, suite=None, task="pose", entry=4):
     out.mkdir()
     here = Path(__file__).resolve().parent
     args = [sys.executable, "-B", str(here/"m24_life_demo.py"), "serve", "--m4", "--realtime",
             "--panda", str(panda), "--profile", "B", "--seed", "24", "--cases", "2",
             "--budget-s", "16", "--audit", str(out/"audit")]
+    args.extend(["--task", task])
+    if suite is not None:
+        from m4_suite import select
+        tag = digest(suite)
+        manifest, obj = select(suite, tag, entry, task)
+        if (obj["group"] != "unseen" or manifest["cases"] != 2 or
+                manifest["budget_s"] != 16 or not independent):
+            raise ValueError("expected an independent two-case 16 s pilot")
+        args.extend(["--suite", str(suite.resolve()), "--entry", str(entry), "--digest", tag])
     def alarm(*_):
         raise TimeoutError("workspace trial deadline")
 
@@ -85,6 +94,15 @@ def run(out, panda, evaluation, independent=False, timeout=600):
             client = TargetClient(station.stdout, station.stdin)
             space = Workspace(client, out, record, here/"m24_life_demo.py", evaluation)
             stack.callback(space.close)
+            if suite is not None:
+                space.instructions += """
+Choose your own identification and policy method. Gather evidence about the effect of at least
+one exploratory motion before reveal. Save observations and predictions as a reusable JSON
+model in world. Keep the task unknown until reveal. Use your estimate in your policy.
+The move argument request is a JSON string of the form
+{"op":"trajectory","level":"L1","waypoints":[{"target":[x,y,z],"steps":n}]}.
+Observe again using run after moving. Test your policy in process, subprocess is unavailable.
+For deployment include each level you use in permissions. Output with flush=True."""
             if independent:
                 operator(space)
                 record("complete", "operator")
@@ -106,5 +124,8 @@ if __name__ == "__main__":
     parser.add_argument("--evaluation", required=True, type=Path)
     parser.add_argument("--operator", action="store_true")
     parser.add_argument("--timeout", type=int, default=600)
+    parser.add_argument("--pilot", type=Path)
+    parser.add_argument("--entry", type=int, default=4)
+    parser.add_argument("--task", choices=("pose","region"), default="pose")
     args = parser.parse_args()
-    run(args.out.resolve(), args.panda.resolve(), args.evaluation, args.operator, args.timeout)
+    run(args.out.resolve(), args.panda.resolve(), args.evaluation, args.operator, args.timeout, args.pilot, args.task, args.entry)
