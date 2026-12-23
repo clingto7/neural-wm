@@ -76,7 +76,7 @@ class GpuFit:
                  'TORCH_EXTENSIONS_DIR=$PWD/cache CUDA_CACHE_PATH=$PWD/cuda-cache '
                  'CUDA_HOME=/usr/local/cuda TORCH_CUDA_ARCH_LIST=8.0 MAX_JOBS=2 '
                  'OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 && '
-                 f'{python} -B code/experiments/active_real2sim/trial_assets.py')
+                 f'P=$PWD/{python} && cd code && $P -B experiments/active_real2sim/trial_assets.py')
         message=gzip.compress(json.dumps(payload,allow_nan=False).encode(),compresslevel=2)
         result=subprocess.run(['ssh','-o','ClearAllForwardings=yes','a800_new',command],
                               input=message,stdout=subprocess.PIPE,timeout=420,check=True)
