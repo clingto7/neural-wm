@@ -6,11 +6,11 @@ from m33_depth import observation
 from target_client import decode_camera
 
 
-def render(world,frames,transforms):
+def render(world,frames,transforms,*,colors=None):
     from gsplat import rasterization
     cloud=torch.as_tensor(world['splats'],device='cuda',dtype=torch.float32)
     xyz=cloud[:,:3]
-    rgb=cloud[:,3:].contiguous()/255
+    rgb=cloud[:,3:].contiguous()/255 if colors is None else colors
     q=cloud.new_zeros((len(xyz),4))
     q[:,0]=1
     scale=cloud.new_full(xyz.shape,.0026)
@@ -29,7 +29,7 @@ def render(world,frames,transforms):
     return torch.stack(images).to(transforms)
 
 
-def loss(world,clip,transforms,weights):
+def loss(world,clip,transforms,weights,*,rgb_only=False):
     frames=clip['frames']
     image=render(world,frames,transforms)
     obs=[observation(world,f) for f in frames]
@@ -45,5 +45,12 @@ def loss(world,clip,transforms,weights):
     depth=(((rgba[...,3]+(1-mask)*table)-field('depth')).square()*valid).sum()/valid.sum().clamp_min(1)
     rgb=transforms.new_tensor(np.stack([decode_camera(f)[0][::stride,::stride] for f in frames]))
     color=((rgba[...,:3]-rgb.flatten(1,2)*target[...,None]/255).square().mean(-1)*valid).sum()/norm
-    return weights[0]*silhouette+weights[1]*depth+color,transforms,dict(
+    objective=weights[0]*silhouette+weights[1]*depth+color
+    if rgb_only:
+        # PIN-WM rendering_loss_batch reduction on CHW inputs (sum / channels).
+        # Use the same visibility and foreground processing as the RGB-D arm.
+        delta=(rgba[...,:3]-rgb.flatten(1,2)*target[...,None]/255)*valid[...,None]
+        objective=delta.abs().mean((1,2)).sum()/3
+        color=objective
+    return objective,transforms,dict(
         mask=silhouette,depth_m2=depth,rgb=color,counts=[o['counts'] for o in obs])

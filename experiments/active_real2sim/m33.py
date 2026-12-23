@@ -65,9 +65,9 @@ def clip_loss(world, clip, values, *, weights=None, pixels=False, solver="legacy
     upper = torch.cat((rotations, positions[..., None]), dim=-1)
     transforms = torch.cat((upper, tensor([0,0,1]).expand(len(upper),1,3)), dim=1)
 
-    if renderer == "splat" and weights is not None and not pixels:
+    if renderer in ("splat","splat_l1") and weights is not None and not pixels:
         from splat_loss import loss as splat
-        return splat(world, clip, transforms, weights)
+        return splat(world, clip, transforms, weights, rgb_only=renderer=="splat_l1")
     if renderer == "raster" and weights is not None and not pixels:
         from raster_loss import loss as raster
         return raster(world, clip, transforms, weights)
