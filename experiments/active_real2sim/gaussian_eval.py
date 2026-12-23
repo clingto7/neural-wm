@@ -112,7 +112,10 @@ def evaluate(fixed,active,root):
         scores[side]=dict(sha256=file_hash(log),frames=clip['frame_ids'].tolist(),
             **{name:predict(group[0],group,clip,solver='impulse')['multi']
                for name,group in zip(('initial','first','fixed','active'),groups)})
-    return dict(fixed=details[0],active=details[1],scores=scores)
+    # Counterfactual ranking only. Keep the same observed post-push pose
+    # and point cloud, replace fitted dynamics with pre-interaction beliefs.
+    prior=select(models[1]['initial'],first[1]['poses'],json.loads((active/'visual.json').read_text()))
+    return dict(fixed=details[0],active=details[1],scores=scores,prior_ranking=prior)
 
 
 if __name__=='__main__':

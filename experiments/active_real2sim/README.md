@@ -841,3 +841,31 @@ for seed in 22 23; do
   python3 -B acceptance_video.py "$r/side$seed/trace" "$r/side$seed/media"
 done
 ~~~
+
+### Gaussian 第二推的主动选择
+
+开发对照，非独立 Agent 验收。radar 工位 3fd193c，A800 与本机主动组 f708698，固定组 3fd193c。B 档同一 T，沿用上文 Gaussian 双盒、三假设、四参数、联合拟合与默认直推。首推后取共同估计姿态，对七条同预算轨迹预演。第二推目标 x=65 mm，y 见 gaussian_probe.py。以 100 Hz 预演中索引 315:601:10 的刚体高斯中心平面位移两两 RMS 的均值排名，最大者执行。只使用公开观测。探索后再揭示任务，评测在部署后独立执行。
+
+本机 activegs.MzV3LY。首次主动组 dev.QSiwiJ 发生完全遮挡，未部署，保存在 occluded22。重跑两组主动探索均仅剔除第 130 帧（13.0 s）视觉项，编码器轨迹连续，端点缺失或多帧缺失拒绝。固定组没有缺帧。独立留出动作左右分别为 x=±14 mm，两侧各取帧 0,4,9,13,17,21,26,30,34,38,43,47,51,55,60,64。下表为统一软轮廓误差及两次部署 IoU。
+
+| seed / radar | 第二推 y (mm) | 左 | 右 | 部署 1 | 部署 2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 22 dev.XIUvF4 固定 | 42 | .102599 | .115344 | 88.30% | 72.43% |
+| 22 dev.9FSfpU 主动 | 90 | .106802 | .107835 | 89.82% | 72.43% |
+| 23 dev.iyuLzJ 固定 | 42 | .100215 | .090006 | 86.86% | 82.71% |
+| 23 dev.PZB3M0 主动 | 90 | .103187 | .084436 | 78.58% | 82.71% |
+
+离线保留首推后姿态、恢复初始物性再排名，两个 seed 仍选 90 mm。两侧误差变化方向相反，未证明学到的物性改变了探测选择，亦未证明策略获益。
+
+~~~sh
+# 在已核对空闲设备并设置 TRIAL_GPU 后，使用新的输出目录。
+r=$(mktemp -d "$HOME/Documents/tmp/neural-wm-active-real2sim/activegs.XXXXXX")
+for seed in 22 23; do
+  python3 -B gaussian_eval.py "$r" --capture "$seed"
+  python3 -B developer_station.py "$r/fixed$seed" --route gaussian --seed "$seed"
+  python3 -B developer_station.py "$r/active$seed" --route gaussian --seed "$seed" --active
+  python3 -B gaussian_eval.py "$r" --fixed "$r/fixed$seed" --active "$r/active$seed" > "$r/pair$seed.json"
+  python3 -B gaussian_preview.py "$r" "$seed"
+  python3 -B acceptance_video.py "$r/active$seed/trace" "$r/active$seed/media"
+done
+~~~
