@@ -6,7 +6,12 @@ import subprocess
 import sys
 
 
-def launch(out,seed,initial):
+def launch(out,seed,initial,route='compact',cache=None):
+    if (route=='mesh') != bool(cache) or (cache and not cache.is_file()):
+        raise ValueError("supply a registered surface cache only for mesh")
+    if route!='compact':
+        import os
+        int(os.environ['TRIAL_GPU'])
     if out.exists():
         raise FileExistsError(out)
     ssh=['ssh','-o','ClearAllForwardings=yes','radar']
@@ -18,13 +23,16 @@ def launch(out,seed,initial):
              'serve --protocol main --task pose --panda ~/ws/asid/env/robot/inverse_kinematics/franka/panda.xml '
              f'--audit ../../../{directory}/audit.jsonl --profile B --seed {seed} --budget-s 16')
     method=[sys.executable,'-B','developer_trial.py',str(out)]
+    method+=['--route',route]
+    if cache:
+        method+=['--cache',str(cache)]
     if initial:
         method.append('--initial')
     with subprocess.Popen(ssh+[station],stdin=-1,stdout=-1) as proc:
         rc=subprocess.call(method,stdin=proc.stdout,stdout=proc.stdin)
         proc.stdin.close()
         status=proc.wait()
-    meta=dict(directory=directory,seed=seed,initial=initial,client=rc,station=status)
+    meta=dict(route=route,directory=directory,seed=seed,initial=initial,client=rc,station=status)
     (out/'run.json').write_text(json.dumps(meta))
     audit=(base+f'f={directory}/audit.jsonl; ~/ws/.venvs/mesh/bin/python -B '
            'code/experiments/active_real2sim/m24_audit.py "$f" '
@@ -40,4 +48,6 @@ if __name__=='__main__':
     parser.add_argument('out',type=Path)
     parser.add_argument('--seed',type=int,default=22)
     parser.add_argument('--initial',action='store_true')
+    parser.add_argument('--route',choices=['compact','gaussian','mesh'],default='compact')
+    parser.add_argument('--cache',type=Path)
     launch(**vars(parser.parse_args()))

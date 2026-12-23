@@ -51,10 +51,7 @@ def save(world,out,name):
     (out/name).write_text(json.dumps(snapshot(world,belief),allow_nan=False))
 
 
-def main(log,out,weights=None,device='cpu',steps=12,resolution=128,raw=None):
-    out.mkdir()
-    world=compact(build(log,out/'rows'))
-    _,pair=select(log,world['line'],0)
+def gaussians(pair,world):
     views=[samples(f,world) for f in pair]
     clouds=[v[2] for v in views]
     colors=np.concatenate([rgb[mask] for rgb,mask,_ in views])
@@ -62,8 +59,18 @@ def main(log,out,weights=None,device='cpu',steps=12,resolution=128,raw=None):
     # One coloured, isotropic Gaussian per observed 3 mm voxel.
     _,ids=np.unique(np.floor(xyz/.003),axis=0,return_index=True)
     splats=np.column_stack((xyz[ids],colors[ids])).tolist()
+    return splats,views,clouds
+
+
+def main(log,out,weights=None,device='cpu',steps=12,resolution=128,raw=None):
+    out.mkdir()
+    world=compact(build(log,out/'rows'))
+    _,pair=select(log,world['line'],0)
+    from m34 import digest
+    world['pair_sha256']=digest(pair)
+    splats,views,clouds=gaussians(pair,world)
     save(dict(world,splats=splats),out,'gaussian.json')
-    print('gaussians',len(ids),'views',list(map(len,clouds)),flush=True)
+    print('gaussians',len(splats),'views',list(map(len,clouds)),flush=True)
     if raw:
         import trimesh
         mesh=trimesh.load(raw,force='mesh')
