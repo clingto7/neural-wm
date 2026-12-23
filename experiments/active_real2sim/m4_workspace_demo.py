@@ -61,7 +61,7 @@ def operator(space):
             host.stdout.close()
 
 
-def run(out, panda, evaluation, independent=False, timeout=600):
+def run(out, panda, evaluation, independent=False, timeout=600, reward=None):
     out.mkdir()
     here = Path(__file__).resolve().parent
     args = [sys.executable, "-B", str(here/"m24_life_demo.py"), "serve", "--m4", "--realtime",
@@ -83,8 +83,16 @@ def run(out, panda, evaluation, independent=False, timeout=600):
         stack.callback(signal.alarm, 0)
         try:
             client = TargetClient(station.stdout, station.stdin)
-            space = Workspace(client, out, record, here/"m24_life_demo.py", evaluation)
+            factory = Workspace
+            if reward:
+                from m4_reward import RewardWorkspace
+                factory = RewardWorkspace
+            space = factory(client, out, record, here/"m24_life_demo.py", evaluation)
             stack.callback(space.close)
+            if reward:
+                space.prepare(reward)
+                if not independent:
+                    raise ValueError("--reward requires --operator")
             if independent:
                 operator(space)
                 record("complete", "operator")
@@ -106,5 +114,6 @@ if __name__ == "__main__":
     parser.add_argument("--evaluation", required=True, type=Path)
     parser.add_argument("--operator", action="store_true")
     parser.add_argument("--timeout", type=int, default=600)
+    parser.add_argument("--reward", type=Path, help="directory with world and teacher")
     args = parser.parse_args()
-    run(args.out.resolve(), args.panda.resolve(), args.evaluation, args.operator, args.timeout)
+    run(args.out.resolve(), args.panda.resolve(), args.evaluation, args.operator, args.timeout, args.reward)

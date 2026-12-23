@@ -131,7 +131,8 @@ and deploy the same policy twice. No access to scores. Report limitations. At mo
         raise ValueError("wrong phase")
 
     def handle(self, tool, args):
-        if tool == "view" and not args and self.task is None:
+        if (tool == "view" and not args and self.task is None
+                and any(t["name"] == tool for t in self.tools())):
             return images(self.client.call("sense"))
         try:
             result = self.invoke(tool, args)
