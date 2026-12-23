@@ -153,7 +153,11 @@ def run(args, audit):
             life = Lifecycle(endpoint, reset, incident, lifecycle_event,
                              task=args.task, protocol=args.protocol, seed=args.seed)
         try:
-            serve(rig, sys.stdin, sys.stdout, audit, extensions=life.extensions())
+            if getattr(args, "realtime", False):
+                from m4_clock import serve_realtime
+                serve_realtime(rig, sys.stdin, sys.stdout, audit, life, control)
+            else:
+                serve(rig, sys.stdin, sys.stdout, audit, extensions=life.extensions())
         finally:
             if life.phase == "deployment":
                 life.event("end_attempt", reason="stream_closed")
@@ -169,6 +173,7 @@ def main():
     subs = parser.add_subparsers(dest="command", required=True)
     subs.add_parser("example")
     server = subs.add_parser("serve")
+    server.add_argument("--realtime", action="store_true")
     server.add_argument("--m4", action="store_true")
     server.add_argument("--suite", type=Path)
     server.add_argument("--digest")
