@@ -57,7 +57,7 @@ def footprint(v, faces, n=160):
     return mask
 
 
-def register(mesh,clouds):
+def register(mesh,clouds,*,all_axes=False):
     import cv2
     n = 160
     h = np.median([np.quantile(c[:,2],.80) for c in clouds])
@@ -70,19 +70,22 @@ def register(mesh,clouds):
     x,y = np.rint((xy-lo)/(hi-lo)*(n-1)).astype(int).clip(0,n-1).T
     observed[y,x] = 1
     observed = cv2.morphologyEx(observed,cv2.MORPH_CLOSE,np.ones((3,3),np.uint8))
-    # Thin canonical axis goes vertical. Try both faces and four planar turns.
+    # Legacy assets use the thinnest axis. Generated shapes can have
+    # uncertain aspect ratios, so optionally score every vertical axis.
     v = np.asarray(mesh.vertices)
-    v = np.roll(v,2-int(np.argmin(np.ptp(v,axis=0))),axis=1)
+    axes = np.argsort(np.ptp(v,axis=0))
     best = None
-    for flip in (1,-1):
-        p = v*[1,flip,flip]
-        for _ in range(4):
-            mask = footprint(p,mesh.faces,n)
-            iou = (mask&observed).sum()/(mask|observed).sum()
-            if best is None or iou>best[0]:
-                best = iou,p,mask
-            p = p[:,[1,0,2]]*[-1,1,1]
-    iou,p,mask = best
+    for axis in (axes if all_axes else axes[:1]):
+        upright = np.roll(v,2-int(axis),axis=1)
+        for flip in (1,-1):
+            p = upright*[1,flip,flip]
+            for turn in range(4):
+                mask = footprint(p,mesh.faces,n)
+                iou = (mask&observed).sum()/(mask|observed).sum()
+                if best is None or iou>best[0]:
+                    best = iou,p,mask,int(axis),flip,turn
+                p = p[:,[1,0,2]]*[-1,1,1]
+    iou,p,mask,axis,flip,turn = best
     if not np.isfinite(iou) or iou<.50:
         raise ValueError(f"unreliable GLB alignment: IoU={iou}")
     # Body frame follows the benchmark reset frame, including asymmetric objects.
@@ -93,7 +96,8 @@ def register(mesh,clouds):
     boxes = np.column_stack((centers,half))
     return MeshAsset(verts,np.asarray(mesh.faces),boxes,h),dict(
         footprint_iou=float(iou),proxy_iou=float(mask.sum()/np.prod(rects[:,2:],axis=1).sum()),
-        samples=list(map(len,tops)))
+        samples=list(map(len,tops)),**(dict(vertical_axis=axis,flip=flip,turns=turn,
+        raw_extents=np.ptp(v,axis=0).tolist()) if all_axes else {}))
 
 
 def build(source,folder):

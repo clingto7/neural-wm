@@ -78,7 +78,7 @@ def main(log,out,weights=None,device='cpu',steps=12,resolution=128,raw=None):
     tops=[c[abs(c[:,2]-h)<.005].copy() for c in clouds]
     for c in tops:
         c[:,2]=h
-    asset,info=register(mesh,tops)
+    asset,info=register(mesh,tops,all_axes=True)
     boxes=[[x-a,y-b,0.,x+a,y+b,h] for x,y,a,b in asset.boxes]
     np.savez_compressed(out/'metric.npz',vertices=asset.vertices+[0,0,h/2],faces=asset.faces)
     info.update(raw_sha256=file_hash(raw),faces=len(asset.faces),height_m=h)
