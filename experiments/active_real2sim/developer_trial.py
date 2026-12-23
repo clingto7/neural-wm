@@ -48,20 +48,29 @@ def explore(s,out,route,cache,guard):
     return frozen
 
 
-def execute(s,out,use_initial=False,route="compact",cache=None,guard=False):
+def execute(s,out,use_initial=False,route="compact",cache=None,guard=False,lateral=False):
     frozen=explore(s,out,route,cache,guard)
     source='initial' if use_initial else ('guarded' if guard else 'models')
     models=frozen[source]
     s.call(dict(op='end_exploration'))
     for i in range(2):
         plan=policy.initial(models,s.call(dict(op='sense'))['top'])
+        if lateral:
+            plan['lateral']=policy.lateral(plan,models[0]['world'])
         plan['model_source']=source
         plan['controller']=(out/'controller.py').read_text()
         key=digest(plan)
         (out/key).write_text(json.dumps(plan,sort_keys=True,allow_nan=False))
         s.record('plan',plan)
+        permission='four trajectories and camera' if plan.get('lateral') else 'three trajectories and camera'
         s.call(dict(op='deploy',policy=key,world=frozen['sha256'],weights='none',
-                    tools='station-v1',permissions='three trajectories and camera',feedback='closed_loop'))
+                    tools='station-v1',permissions=permission,feedback='closed_loop'))
+        if plan.get('lateral'):
+            if 'phase' in s.call(plan['lateral']):
+                return
+            current=s.call(dict(op='sense'))['top']
+            plan=policy.initial(models,current)
+            s.record('replan',plan)
         for command in policy.split(plan):
             if 'phase' in s.call(command):
                 return
@@ -82,6 +91,7 @@ if __name__=='__main__':
     choice.add_argument('--initial',action='store_true',help='Use the pre-fit hypotheses for planning only')
     parser.add_argument('--route',choices=['compact','gaussian','mesh','mesh-depth'],default='compact')
     parser.add_argument('--cache',type=Path)
+    parser.add_argument('--lateral',action='store_true')
     args=parser.parse_args()
     out=args.out
     out.mkdir()
@@ -89,7 +99,7 @@ if __name__=='__main__':
     with (out/'trace').open('x') as stream:
         s=Session(None,None,sys.stdin,sys.stdout,Journal(stream).write)
         try:
-            execute(s,out,args.initial,args.route,args.cache,args.guard)
+            execute(s,out,args.initial,args.route,args.cache,args.guard,args.lateral)
         except Exception as e:
             s.record('failure',str(e))
             raise

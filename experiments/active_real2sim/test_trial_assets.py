@@ -68,3 +68,19 @@ class Guard(unittest.TestCase):
         self.assertEqual(second['frames'],[.2])
         self.assertEqual(len(second['tcp']),21)
         self.assertEqual(second['indices'].tolist(),[20])
+
+
+class SidePush(unittest.TestCase):
+    def test_symmetric_and_bounded(self):
+        from visual_push import lateral
+        w=dict(boxes_m=[[-.03,-.12,0,.03,.02,.04],[-.1,.02,0,.1,.07,.04]])
+        def path(dx):
+            return lateral(dict(origin=[0.,0.],goal=[dx,.12]),w)
+        self.assertIsNone(path(.009))
+        a,b=[path(x)['waypoints'] for x in (.02,-.02)]
+        self.assertEqual(sum(p['steps'] for p in a),5200)
+        self.assertLess(a[1]['target'][0],a[2]['target'][0])
+        self.assertLess(a[2]['target'][0],0)
+        for x,y in zip(a,b):
+            self.assertAlmostEqual(x['target'][0],-y['target'][0])
+            self.assertEqual(x['target'][1:],y['target'][1:])

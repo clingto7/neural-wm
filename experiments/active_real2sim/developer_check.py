@@ -55,8 +55,11 @@ def check(path):
         elif deployed and op=='trajectory':
             commands[-1].append(data)
     if (requests!=[r['op'] for r in report['requests']] or state['frozen']!=model['sha256']
-            or model['history']!=state['updates'] or len(captures)!=2 or list(map(len,commands))!=[3,3]):
+            or model['history']!=state['updates'] or len(captures)!=2 or list(map(len,commands))!=[3+bool(p.get('lateral')) for p in plans]):
         raise ValueError('missing or inconsistent evidence')
+    for plan,actions in zip(plans,commands):
+        if plan.get('lateral') and actions[0]!=plan['lateral']:
+            raise ValueError('lateral action mismatch')
     return dict(seed=report['session']['seed'],captures=captures,commands=commands,plans=plans,
                 starts=digest(model['initial']),fitted=digest(model['models']),log=state['digest'],
                 scores=[a['score'] for a in report['attempts']])

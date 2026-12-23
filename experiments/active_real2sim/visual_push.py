@@ -87,3 +87,24 @@ def finish(plan,frame,world):
     _,action=commands(plan['selected']['start'],end.tolist())
     action['waypoints'][0]['steps']=1050
     return action,dict(origin=here.tolist(),yaw_rad=float(yaw))
+
+
+def lateral(plan,world):
+    """Optional pre-push for the upright tabletop task. Stay clear of upper overhangs."""
+    dx=plan['goal'][0]-plan['origin'][0]
+    if abs(dx)<.012:
+        return None
+    sign=1 if dx>0 else -1
+    boxes=np.asarray(world['boxes_m'])
+    strip=boxes[boxes[:,1].argmin()]
+    if strip[4]-strip[1]<.04:
+        return None
+    # Contact near the footprint centroid, at least 20 mm from either corner.
+    y=plan['origin'][1]+np.clip(0.,strip[1]+.020,strip[4]-.020)
+    contact=plan['origin'][0]+(strip[0] if sign>0 else strip[3])-sign*.012
+    a,b=contact-sign*.016,contact+sign*min(.032,abs(dx))
+    if max(abs(a),abs(b),abs(y))>.22:
+        return None
+    points=[(1550,a,.19),(1350,a,.029),(900,b,.029),(1400,b,.19)]
+    return dict(op='trajectory',level='L1',waypoints=[
+        dict(steps=n,target=[float(x),float(y),z]) for n,x,z in points])
