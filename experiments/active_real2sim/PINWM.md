@@ -141,3 +141,44 @@ done
 | progress，低动作方差 | 96 | 34.26 | 13.558 | 0.08025 |
 
 低方差模型 SHA-256 为 0598a979048cd2c4ccfc6cb0e4ea3e51a185928c2f559dee29754aeeaf8bfbb7。新种子仍来自相同且很窄的初态分布，固定资产和目标允许近似开环解。以上仅为单个训练种子的开发结论，尚不能说明视觉闭环能力、扰动的独立收益、跨目标泛化或论文结果复现。
+
+## M4.22 · 共同工位移植（#43）
+
+**独立辨识和训练**。Mac B 档 16 秒探索上限，seed 22 的独立开发会话执行一次偏心正推（6.7 s）。只用公开顶视 160×160 RGB-D、标定和 100 Hz FK。pinwm_probe 录制 4 个回复，SHA-256 为 48a745f1ca0db702efdf10f7867ce8e9048d53a4acdc975aa3b7c1f164e0adda。该开发会话在采集后关闭，另用冻结快照进入配对部署会话。没有用本项目的拟合器、参考资产、评测分数或 #41 的原生参数。
+
+- 先验为直立红色 T、青色标记、平面台面、初始偏航近零。首帧深度投影估计宽、长、厚、竖杆宽、横杆宽分别为 193.26、189.11、35.64、47.30、43.16 mm。合成两个 Bullet 盒体，推头用半径 13 mm、高 36 mm 的运动学圆柱。质量固定 220 g，物体摩擦固定 1，恢复系数 0。对质心 xy、桌面与推头摩擦做 54 组搜索，重放测得的工具轨迹，步长 5 ms。工具高于 140 mm 时用红色点云质心作视觉损失。帧时刻为 0.1–1.1 和 4.8–6.7 秒，每 0.1 秒一帧。最低误差参数为 (0,0) m、0.25 和 0.65，平均误差 14.26 mm，末帧 4.01 mm。遮挡和噪声会偏移质心，次优结果仅差 0.23 mm。仅说明拟合，不能据此认定真实材料参数。
+- 从该快照逐回合独立扰动物性 ±10%，用输入层的质心误差近似视觉噪声，物体和目标分别加 3 和 8 mm 标准差的高斯噪声。用双隐藏层 MLP PPO 学习单推的侧移和行程。训练特征为合成的相对 xy，部署由 RGB 质心和标定得到，未使用深度或末端真值。目标朝向没有进入网络，奖励是 −d / 0.04 − |yaw|。L1 接近、落下、推动、提起和返回共 8 s。该版本属独立适配，未实现 PIN-WM 的逐高斯损失、完整物性辨识和逐帧视觉 PPO。PyBullet 训练省略机械臂和上升段动力学。部署使用公开 Panda L1，物理时钟持续运行。
+- seed 42，2048 回合，48.51 s，前后各 256 回合平均终点距离 36.70 和 32.66 mm。NumPy 导出通过 64 个合成输入与 SB3 的一致性测试。快照 SHA-256 为 c7aa1b39754260aff0007ce4db8b8c13ce4d69853b0655da46494c4ffc74146d。冻结包为 4f358f7156eced7564b0eb5711862d26e4c7d7e0f0e155315dca87e8233345bd。重新运行的耗时、归档摘要和时钟噪声可变。
+
+**直接迁移诊断**。另将原生 PPO 的均值网络导出，32 个合成输入与 SB3 的动作偏差小于 1e-5。按初始红色和青色中心的相对方向旋转相机平面及动作坐标，把顶视 RGB 重采样为 48×48。保持每次动作 4 步，共 6 次，单次每轴最多 40 mm。该路径没有共同工位辨识。pin43-shift 首次尝试 24 次往返，首例超时。pin43-paper 仍用全量样本回复，区域第 2 例超时，其余正常停止，六例均无接触。pin43-progress 使用最新样本回复，三例有接触。二者通信负担不同。
+
+与 [MPC 开发对照](M4_MPC.md) 逐例核对种子 24、B 档、每次 16 秒、K=2、初态、目标与任务。两任务各 3 例，无重试。连续误差为 1 减去 Pose IoU 或 Region 覆盖率。首次成功率按全部 3 例计。
+
+| 配置 | Pose 成功 | Pose 平均误差 | Region 成功 | Region 平均误差 |
+|---|---:|---:|---:|---:|
+| 原生 paper 权重 | 0/3 | 93.23% | 0/3 | 41.00% |
+| 原生 progress 低方差权重 | 0/3 | 91.80% | 0/3 | 39.36% |
+| 共同工位辨识 + PPO | 0/3 | 73.38% | 1/3 | 10.40% |
+| 多步 MPC | 0/3 | 54.16% | 2/3 | 4.70% |
+
+重新辨识版本逐例重叠为 Pose (0.407, 0.136, 0.255)，Region (0.9998, 0.836, 0.852)。六例均正常停止，8.337–8.792 s，接触 1.235–1.265 s。失败均未达到阈值。原生 96/100 的冻结模型经最小移植后为 0/6，两套任务与分布不同。共同工位辨识版本同时改变了动作、观测和模型，不能单独归因于辨识。这是开发对照，未在正式隐藏任务上评测。
+
+沿用上文 X 和 D，M 使用 M4 环境。需在空输出路径上运行。pinwm_pair 在部署结束后读取私有日志，仅用于开发复核。
+
+~~~sh
+M="$D/m4-env/bin/python"
+PANDA="$HOME/ws/asid/env/robot/inverse_kinematics/franka/panda.xml"
+"$X" -B -m unittest test_pinwm_bridge test_pinwm_ppo test_pinwm_eval
+"$M" -B pinwm_probe.py "$D/pin43-probe" "$PANDA"
+"$X" -B pinwm_identify.py "$D/pin43-probe/public.jsonl" "$D/pin43-model.json"
+"$X" -B pinwm_train.py "$D/pin43-model.json" "$D/pin43-fit"
+"$M" -B pinwm_transfer.py "$D/pin43-fit" "$D/pin43-fitted" --panda "$PANDA"
+"$X" -B pinwm_transfer.py "$D/pin42-progress--1.5" "$D/pin43-lowstd"
+"$M" -B pinwm_transfer.py "$D/pin43-lowstd" "$D/pin43-progress" --panda "$PANDA"
+for name in pin43-fitted pin43-progress pin43-paper; do
+  "$M" -B pinwm_pair.py "$D/$name" pose "$D/mpc.D6Zmdp/run"
+  "$M" -B pinwm_pair.py "$D/$name" region "$D/mpc.0IkDXt/run"
+done
+~~~
+
+原生 paper 的历史包在 pin43-paper/actor.zip。按上文替换为 pin42-paper-both 可重建最新样本回复的变体。

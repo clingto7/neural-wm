@@ -1,4 +1,4 @@
-"""Maintainer-side real-time Region regression. Private scoring only on station exit."""
+"""Maintainer-side real-time visual regression. Private scoring only on station exit."""
 import argparse
 import json
 from pathlib import Path
@@ -9,18 +9,21 @@ from m4_package import deploy, digest, freeze
 from target_client import TargetClient
 
 
-def run(policy, tag, out, panda, seed, cases):
+def run(policy, tag, out, panda, seed, cases, *, task_name="region", k=1, snapshot=None):
     if digest(policy) != tag:
         raise ValueError("unrecognized package")
     out.mkdir()
     args = [sys.executable, "-B", str(Path(__file__).with_name("m24_life_demo.py").resolve()),
             "serve", "--m4", "--realtime", "--panda", str(panda.resolve()),
-            "--profile", "B", "--task", "region", "--seed", str(seed),
-            "--cases", str(cases), "--k", "1", "--budget-s", "16", "--audit", str(out/"audit")]
+            "--profile", "B", "--task", task_name, "--seed", str(seed),
+            "--cases", str(cases), "--k", str(k), "--budget-s", "16", "--audit", str(out/"audit")]
     with subprocess.Popen(args, cwd=out, stdin=-1, stdout=-1, text=True) as station:
         client = TargetClient(station.stdout, station.stdin)
         try:
-            (out/"snapshot").write_text(json.dumps(client.call("sense")))
+            if snapshot is None:
+                (out/"snapshot").write_text(json.dumps(client.call("sense")))
+            else:
+                (out/"snapshot").write_bytes(snapshot.read_bytes())
             task = client.call("end_exploration", snapshot_sha256=digest(out/"snapshot"))
             with (out/"actions").open("x") as actions:
                 for _ in range(cases):
