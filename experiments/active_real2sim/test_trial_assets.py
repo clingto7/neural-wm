@@ -78,9 +78,22 @@ class SidePush(unittest.TestCase):
             return lateral(dict(origin=[0.,0.],goal=[dx,.12]),w)
         self.assertIsNone(path(.009))
         a,b=[path(x)['waypoints'] for x in (.02,-.02)]
-        self.assertEqual(sum(p['steps'] for p in a),5200)
+        self.assertEqual(sum(p['steps'] for p in a),6750)
         self.assertLess(a[1]['target'][0],a[2]['target'][0])
         self.assertLess(a[2]['target'][0],0)
         for x,y in zip(a,b):
             self.assertAlmostEqual(x['target'][0],-y['target'][0])
             self.assertEqual(x['target'][1:],y['target'][1:])
+
+    def test_reobserve_without_reestimating_goal(self):
+        from unittest.mock import patch
+        from visual_push import initial,split
+        models=[dict(world=dict(boxes_m=[[-.03,-.12,0,.03,.02,.04]]))]
+        prev=dict(goal=[0.,.14],heading=0.)
+        with patch('visual_push.measure',return_value=(np.array([.01,.03]),.1)) as measure, \
+                patch('visual_push.predict',return_value=np.zeros(3)):
+            plan=initial(models,{},previous=prev)
+        measure.assert_called_once()
+        self.assertEqual(plan['goal'],prev['goal'])
+        self.assertAlmostEqual(plan['selected']['predictions'][0][2],.1)
+        self.assertEqual(split(plan)[0]['waypoints'][0]['steps'],650)

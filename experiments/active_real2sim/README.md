@@ -789,3 +789,55 @@ done
 python3 -B developer_preview.py "$d/assets.png" --held "$base/held01.Ok1ds3/public.jsonl" \
   --render gsplat "$d/gs-frames.npz" --render surface "$d/hy/surface-frames.npz" --render boxes "$d/hy/mesh-frames.npz"
 ~~~
+
+### 同一工位的建场、拟合、部署对照
+
+本机输出 ~/Documents/tmp/neural-wm-active-real2sim/routes.Dr9dpK。延续上一节的 seed 22、B 档、两次连续探测、三个初值、四个开放参数、每段五次试步，任务揭示前冻结。使用同一份程序策略，直推中途视觉反馈。每行两次 9.7 s 部署。无 Agent、无真机。旧 compact 使用上节 angle，route_preview 会逐条核对探索期请求和回复及任务开始画面。共同探索序列的摘要为 81342e44c0aaf2d95052d01107f54aff1fdd5111418193368915843644349db8。
+
+| 路线 | 统一留出轮廓误差，初值 → 第一段 → 联合 | 第一次 IoU | 第二次 IoU |
+| --- | --- | --- | --- |
+| compact | 0.115731 → 0.108100 → 0.100387 | 89.82% | 72.43% |
+| gaussian | 0.115731 → 0.111934 → 0.102599 | 88.30% | 72.43% |
+| mesh | 0.143567 → 0.145852 → 0.148384 | 86.35% | 66.24% |
+| mesh-depth | 0.115731 → 0.115028 → 0.113017 | 89.82% | 72.43% |
+
+- Gaussian 由当前首帧重建。mesh 复用上一节同一相机对生成的 hy02 配准结果。新缓存写入两路相机内容摘要，旧 hy02 只接受已核验的文件与观测摘要组合。缓存不匹配会中止。没有在每次会话重新运行 Hunyuan。mesh-depth 使用相同的完整网格渲染、双相机实测盒碰撞。碰撞盒还影响初始惯量、目标定位与接触点计算，不能把差异全部归因于求解器。
+- e326a6e 的 gs 和 mesh 分别对应 radar dev.JyuFDg、dev.HCUH9F。585afcb 的 hybrid 对应 dev.nHvB2R。GPU 工作进程只接收方法侧资产、抽样顶视图、时钟、编码器和辨识任务。保留所有相机采样时刻，未入选顶视帧只传时间，省略腕部，故工作进程片段摘要不同于原始日志。c909df8 首次联调 gaussian 的 dev.QAQPUj 因远端工作目录导致版本检查失败，探索中止，未部署。
+- transfer_check 用统一的 soft 轮廓渲染和各自的碰撞盒，先平均三分支预测再算误差。它测量代理几何的运动预测，不能用于比较原生渲染质量。单推旧实验的三个冻结结果在统一评分器下，保留其余更新、还原 com_x 后，Gaussian 留出误差 0.125997 → 0.109456，Hunyuan 表面 0.152804 → 0.149681，Hunyuan 盒子 0.151169 → 0.149815。替换单参数只用于离线归因。新闭环的动作、初值、参数集合和旧单推实验均不同。
+- probe_check 在前一段预测末态基础上评估后一段，保留全长 100 Hz 运动，第二段只评分接缝之后的帧。--guard 可选，逐分支比较初值与更新后的轮廓加深度损失，两段均不变差且至少一段有改善才采用。仅使用探测数据，不能保证新动作泛化。旧单推三个模型离线在这两段探测上均被拒绝。新闭环离线检查只拒绝 mesh 的第一个分支。上表未启用回退。
+- 另测 seed 24，guard24 与 init24 对应 dev.EYilLs 和 dev.khgHaO。初值 87.77%、78.36%，开启检查后的联合拟合 82.90%、78.36%。三个分支均通过检查，未实际回退。没有证据表明该检查提升成功率。
+
+~~~sh
+# Mac 的实验目录。先核对工位和 GPU 资源，GPU 工作区的 code 必须与本机 HEAD 一致
+base=$HOME/Documents/tmp/neural-wm-active-real2sim
+d=$base/joint.Ni8wpR
+r=$(mktemp -d "$base/routes.XXXXXX")
+# TRIAL_GPU 设置为已检查的空闲卡编号
+export TRIAL_GPU
+python3 -B developer_station.py "$r/compact" --seed 22
+python3 -B developer_station.py "$r/gs" --route gaussian
+python3 -B developer_station.py "$r/mesh" --route mesh --cache "$d/hy/surface.json"
+python3 -B developer_station.py "$r/hybrid" --route mesh-depth --cache "$d/hy/surface.json"
+for route in compact gs mesh hybrid; do
+  python3 -B probe_check.py "$r/$route" > "$r/$route-check"
+  python3 -B transfer_check.py "$r/$route/model" "$base/held01.Ok1ds3/public.jsonl" > "$r/$route-diagnostic"
+done
+python3 -B route_preview.py "$r/comparison.png" --run RGB-D "$r/compact" --run Gaussian "$r/gs" \
+  --run Hunyuan "$r/mesh" --run 'Mesh + RGB-D contact' "$r/hybrid"
+python3 -B developer_station.py "$r/guard24" --seed 24 --guard
+python3 -B developer_station.py "$r/init24" --seed 24 --initial
+python3 -B developer_check.py "$r/guard24" "$r/init24"
+~~~
+
+**侧推开发对照**。--lateral 仅用于上述近似平行、横杆在上的工位。绝对横向偏差达到 12 mm 才从侧面推动，随后按原有 15 个候选主推。9a51cc3 的 side 对应 dev.dTaCeO，第一次 89.82%，第二次因手臂遮挡重新定位错误，仅 13.29%，耗时 15.1 s。新版在侧推后将推杆升高移回观察位置，重估物体姿态，在预演时考虑当前朝向，沿用之前已读出的目标，并缩短第二段高位接近。默认仍为直推。
+
+- seed 22，clear 对应 dev.a8OWBK。第一次 89.82%，第二次从直推的 72.43% 到 90.25%。
+- seed 23，clear23 对应 dev.nOldbx。第一次 86.86%，第二次从直推的 82.71% 到 80.88%。
+- 两组均为 compact 建场与联合拟合。第一次未触发侧推，耗时 9.7 s。第二次耗时 15.5 s，余量仅 0.5 s。不能推断收益来自物性学习，也不能外推不同形状与视角。侧推是按视觉偏差触发的固定动作，未在三假设上优化侧推本身。
+
+~~~sh
+for seed in 22 23; do
+  python3 -B developer_station.py "$r/side$seed" --seed "$seed" --lateral
+  python3 -B acceptance_video.py "$r/side$seed/trace" "$r/side$seed/media"
+done
+~~~

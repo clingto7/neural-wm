@@ -69,7 +69,7 @@ def execute(s,out,use_initial=False,route="compact",cache=None,guard=False,later
             if 'phase' in s.call(plan['lateral']):
                 return
             current=s.call(dict(op='sense'))['top']
-            plan=policy.initial(models,current)
+            plan=policy.initial(models,current,previous=plan)
             s.record('replan',plan)
         for command in policy.split(plan):
             if 'phase' in s.call(command):

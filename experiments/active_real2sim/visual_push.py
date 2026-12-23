@@ -41,12 +41,18 @@ def predict(model,origin,path):
     return np.r_[xy.numpy(),float(yaw)]
 
 
-def initial(models,frame):
+def initial(models,frame,previous=None):
     world=models[0]['world']
-    origin,_=measure(frame,world)
-    goal,heading=measure(frame,world,True)
+    origin,angle=measure(frame,world)
+    if previous is None:
+        goal,heading=measure(frame,world,True)
+        angle=0.  # original upright reset
+    else:
+        goal,heading=np.asarray(previous['goal']),previous['heading']
+    c,s=np.cos(angle),np.sin(angle)
+    rot=np.array([[c,-s],[s,c]])
     base=min(world['boxes_m'],key=lambda x:x[1])
-    contact=origin+[(base[0]+base[3])/2,base[1]-.012]
+    contact=origin+rot@np.array([(base[0]+base[3])/2,base[1]-.012])
     delta=goal-origin
     if delta[1]<.04:
         raise ValueError("outside forward push regime")
@@ -58,17 +64,25 @@ def initial(models,frame):
             if np.max(np.abs([a,b]))>.22:
                 continue
             path=_path(commands(a.tolist(),b.tolist()),10)
-            pred=np.stack([predict(m,origin,path) for m in models])
+            if previous is not None:
+                path[:,:2]=(path[:,:2]-origin)@rot
+                pred=np.stack([predict(m,[0.,0.],path) for m in models])
+                pred[:,:2]=pred[:,:2]@rot.T+origin
+                pred[:,2]+=angle
+            else:
+                pred=np.stack([predict(m,origin,path) for m in models])
             cost=np.linalg.norm(pred[:,:2]-goal,axis=1)+.16*abs(pred[:,2]-heading)
             options.append(dict(start=a.tolist(),end=b.tolist(),predictions=pred.tolist(),
                                 cost_m=float(cost.mean())))
     best=min(options,key=lambda o:o['cost_m'])
-    return dict(origin=origin.tolist(),goal=goal.tolist(),heading=float(heading),options=options,selected=best)
+    return dict(reobserved=previous is not None,yaw_rad=float(angle),origin=origin.tolist(),goal=goal.tolist(),heading=float(heading),options=options,selected=best)
 
 
 def split(plan):
     a,b=[np.array(plan['selected'][k]) for k in ('start','end')]
     approach,_=commands(a.tolist(),b.tolist())
+    if plan.get('reobserved'):
+        approach['waypoints'][0]['steps']=650
     mid=a+.6*(b-a)
     return [approach,dict(op='trajectory',level='L1',waypoints=[dict(steps=1400,target=[*mid.tolist(),.029])])]
 
@@ -106,5 +120,6 @@ def lateral(plan,world):
     if max(abs(a),abs(b),abs(y))>.22:
         return None
     points=[(1550,a,.19),(1350,a,.029),(900,b,.029),(1400,b,.19)]
-    return dict(op='trajectory',level='L1',waypoints=[
-        dict(steps=n,target=[float(x),float(y),z]) for n,x,z in points])
+    path=[dict(steps=n,target=[float(x),float(y),z]) for n,x,z in points]
+    path.append(dict(steps=1550,target=[0.,-.16,.19]))
+    return dict(op='trajectory',level='L1',waypoints=path)
