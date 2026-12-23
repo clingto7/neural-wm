@@ -67,13 +67,16 @@ def run(args, audit):
         contact_onsets = 0
         touching = False
 
-        def reset(xy, task):
+        def reset(xy, task, goal=None):
             nonlocal contact_ticks, contact_onsets, touching
             contact_ticks = contact_onsets = 0
             touching = False
             mj.mj_resetData(m, d)
             d.qpos[:7] = rig.rest
             d.qpos[7:9] = xy
+            if goal is not None:
+                from m4_tasks import place_markers
+                place_markers(m, goal)
             for name in ("pose_bar", "pose_stem", "region"):
                 m.geom(name).rgba[3] = float(name.split("_")[0] == task)
             mj.mj_forward(m, d)
@@ -120,8 +123,15 @@ def run(args, audit):
                 row.update(profile=args.profile, budget_s=args.budget_s)
             emit(audit, dict(lifecycle=row))
 
-        life = Lifecycle(endpoint, reset, incident, lifecycle_event,
-                         task=args.task, protocol=args.protocol, seed=args.seed)
+        if getattr(args, "m4", False):
+            from m4_tasks import TaskSession
+            if args.protocol != "main":
+                raise ValueError("M4 requires main protocol")
+            life = TaskSession(endpoint, reset, incident, lifecycle_event, task=args.task,
+                               seed=args.seed, cases=args.cases, k=args.k)
+        else:
+            life = Lifecycle(endpoint, reset, incident, lifecycle_event,
+                             task=args.task, protocol=args.protocol, seed=args.seed)
         try:
             if getattr(args, "realtime", False):
                 from m4_clock import serve_realtime
@@ -144,6 +154,9 @@ def main():
     subs.add_parser("example")
     server = subs.add_parser("serve")
     server.add_argument("--realtime", action="store_true")
+    server.add_argument("--m4", action="store_true")
+    server.add_argument("--cases", type=int, default=2)
+    server.add_argument("--k", type=int, default=2)
     server.add_argument("--audit", type=Path, required=True)
     server.add_argument("--panda", type=Path, required=True)
     server.add_argument("--task", choices=("pose", "region"), default="pose")
