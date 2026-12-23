@@ -61,7 +61,9 @@ def operator(space):
             host.stdout.close()
 
 
-def run(out, panda, evaluation, independent=False, timeout=600, suite=None, task="pose", entry=4):
+def run(out, panda, evaluation, independent=False, timeout=600, suite=None, task="pose", entry=4, reward=None):
+    if reward and (suite or task != "pose"):
+        raise ValueError("reward pilot uses development Pose only")
     out.mkdir()
     here = Path(__file__).resolve().parent
     args = [sys.executable, "-B", str(here/"m24_life_demo.py"), "serve", "--m4", "--realtime",
@@ -92,7 +94,11 @@ def run(out, panda, evaluation, independent=False, timeout=600, suite=None, task
         stack.callback(signal.alarm, 0)
         try:
             client = TargetClient(station.stdout, station.stdin)
-            space = Workspace(client, out, record, here/"m24_life_demo.py", evaluation)
+            factory = Workspace
+            if reward:
+                from m4_reward import RewardWorkspace
+                factory = RewardWorkspace
+            space = factory(client, out, record, here/"m24_life_demo.py", evaluation)
             stack.callback(space.close)
             if suite is not None:
                 space.instructions += """
@@ -103,6 +109,10 @@ The move argument request is a JSON string of the form
 {"op":"trajectory","level":"L1","waypoints":[{"target":[x,y,z],"steps":n}]}.
 Observe again using run after moving. Test your policy in process, subprocess is unavailable.
 For deployment include each level you use in permissions. Output with flush=True."""
+            if reward:
+                space.prepare(reward)
+                if not independent:
+                    raise ValueError("--reward requires --operator")
             if independent:
                 operator(space)
                 record("complete", "operator")
@@ -127,5 +137,6 @@ if __name__ == "__main__":
     parser.add_argument("--pilot", type=Path)
     parser.add_argument("--entry", type=int, default=4)
     parser.add_argument("--task", choices=("pose","region"), default="pose")
+    parser.add_argument("--reward", type=Path, help="directory with world and teacher")
     args = parser.parse_args()
-    run(args.out.resolve(), args.panda.resolve(), args.evaluation, args.operator, args.timeout, args.pilot, args.task, args.entry)
+    run(args.out.resolve(), args.panda.resolve(), args.evaluation, args.operator, args.timeout, args.pilot, args.task, args.entry, args.reward)

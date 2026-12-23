@@ -1,15 +1,14 @@
 """Public forward-push primitive. Coordinates in the estimated body frame (SI)."""
 import math
 
-import numpy as np
 
 
 def commands(xy_yaw, action):
     """Normalized lateral contact, lateral travel and forward travel in [-1, 1]."""
     x,y,a = map(float, xy_yaw)
-    if not np.all(np.isfinite([x,y,a])) or not np.isfinite(action).all():
+    if not all(map(math.isfinite, [x, y, a, *action])):
         raise ValueError("invalid stroke")
-    contact, lateral, forward = np.clip(action,-1.,1.)
+    contact, lateral, forward = [max(-1., min(1., v)) for v in action]
     c, s = math.cos(a), math.sin(a)
     def xy(dx,dy):
         return [float(x+c*dx-s*dy), float(y+s*dx+c*dy)]
