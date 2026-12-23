@@ -15,7 +15,7 @@ def main():
     parser.add_argument("source",type=Path)
     parser.add_argument("clip",type=Path)
     parser.add_argument("output",type=Path)
-    parser.add_argument("--renderer",choices=("soft","raster"),default="soft")
+    parser.add_argument("--renderer",choices=("soft","raster","splat"),default="soft")
     parser.add_argument("--solver",choices=("legacy","impulse"),default="impulse")
     parser.add_argument("--steps",type=int,default=5)
     parser.add_argument("--open",nargs="+",choices=[*PLANAR,*EXTRA])
@@ -46,6 +46,8 @@ def main():
                                         solver=saved["solver"],renderer=saved["renderer"],weights=saved["weights"])
                 result[key]=dict(mask=parts["mask"].item(),depth_m2=parts["depth_m2"].item(),
                                  end_pose=poses[-1].tolist())
+                if 'rgb' in parts:
+                    result[key]['rgb']=parts['rgb'].item()
     with args.output.open('x') as out:
         json.dump(result,out,allow_nan=False)
 

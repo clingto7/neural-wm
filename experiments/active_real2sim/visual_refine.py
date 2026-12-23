@@ -42,6 +42,8 @@ def fit(world, belief, clip, *, steps=5, solver="impulse", renderer="soft", weig
         history.append(dict(objective=score,mask=parts['mask'].item(),depth_m2=parts['depth_m2'].item(),
                             gradient={k:v.item() for k,v in zip(names,gradients)},
                             parameters={k:v.item() for k,v in active.items()},accepted=accepted,radius=radius))
+        if 'rgb' in parts:
+            history[-1]['rgb']=parts['rgb'].item()
         if accepted:
             best = score, candidate, poses.detach(), g, i
         else:
