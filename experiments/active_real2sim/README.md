@@ -652,3 +652,31 @@ P 为实验 Python，A 为已核验的 Panda XML，OUT 为已分配的新运行�
 - [M33 深度](M33depth.md) 按文中命令改用 --depth-start 1，4 步、权重 1 和 625。387b45f 的 m33d.bBjL4r 把约 84.42 m 的远平面当成桌面，留出深度 MSE 约 572 m²。ebbc30e 排除低于桌面 20 mm 以上的深度，m33d.u1NLsD 重新从同一初值训练。两组均选第 2 步。未更新、仅轮廓、组合监督的留出轮廓误差 0.391164、0.408640、0.404752，深度 MSE 依次为 4.44009、4.55484、4.52979 乘 10⁻⁵ m²。两组拟合各用 3.49、1.86 s，冷启动计入第一组，各评分约 0.108 s。组合监督仍未超过初值。
 - [M34](M34.md) 在 3593c71 的 radar m34.ZBwgtt 使用同一初值。实时第二段瞄准 (−0.034,90) mm，留出轮廓 0.391164 到 0.390931。固定 continuous 回放第二段出现无可见前景帧，保留第一次更新并停止，未对不完整轨迹评分。两者各自留档。
 - [M35](M35.md) 多假设与 [M36](M36.md) 独立操作已在相同工位跑通。后者给出两轮操作、分支残差、预算、冻结收据、留出评分和失败记录的复核方法。各模块文档中早期的待验收项以这里和 M36 为准。M3 的结论限于开发样例的可复核性。尚未证明主动选动作或物性更新能提高泛化和部署表现。
+
+### 同一隔离线程的 Push-to-Pose 验收
+
+6ce1f6d 在同一台 Panda 工位、同一个临时 Agent 线程上串联 M36 的探索、任务揭示、两次计划和部署。开发对象与 M36 一致，主协议 B 档，seed 22，16 s 每阶段，K=2，1 ms 控制步。探索 14.6 s，帧号沿用 M36。两次部署各 9350 步含稳定等待，阶段内视频帧 0–93。启动前一次预检发现未跟踪的可视化文件，记录于 accept.niJHXo，未启动目标。用同一提交的干净工作区复测，Mac 归档为 ~/Documents/tmp/neural-wm-active-real2sim/accept.gmthk6，radar 私有工位目录为 isolated.dtTfSw。评测端复核方法日志链、工位双向数据、模型和每次实际命令，工位 SHA-256 为 6983f3a3764825fb1948f1f6abb1118729a1bd188c8fda161df7f7a130fdbdec。
+
+操作端在冻结前没有目标信息。揭示后 Agent 自行估计平移，假设初始朝向不变。每次仅预演一个命令方案，按 M35 近似模型返回三组预测，选定后按内容摘要绑定两段 L1 命令。沿途关节伺服闭环，物体层面单次部署开环。协议的 closed_loop 权限不代表策略实际使用了视觉反馈。部署间返回图像，允许调整下一次方案。两次均主动停止，IoU 为 0.659381 和 0.758023，低于 0.80。重置初态不同，不能把差异归因于学习。仅在结束后用 M36 的 held01 比较同轨迹三分支平均，轮廓误差 0.293462 到 0.294061。单一开发场景未显示物性更新改善迁移。
+
+复现沿用 [M36](M36.md) 的 Mac 环境和预检路径，在干净且同版的两端运行。离线检查读取私有工位流，严禁作为 Agent 工具。失败时保留 operator 和私有日志。完整试验的离线示例：
+
+~~~sh
+set -eo pipefail
+export CODEX_HOME=/Users/m1zu/.codex-spray
+base=$(ssh radar 'cd ~/ws/neural-wm-runs/active-real2sim && pwd')
+work=$base/code/experiments/active_real2sim
+F=$(mktemp -d "$HOME/Documents/tmp/neural-wm-active-real2sim/accept.XXXXXX")
+R=$(ssh radar "cd $base && mktemp -d isolated.XXXXXX")
+station="cd $work && MUJOCO_GL=egl OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 taskset -c 0-1 ~/ws/.venvs/mesh/bin/python -Bu m24_life_demo.py serve --protocol main --task pose --panda ~/ws/asid/env/robot/inverse_kinematics/franka/panda.xml --audit ../../../$R/audit.jsonl --profile B --seed 22 --budget-s 16"
+python3 -B m25_demo.py trial --acceptance --trace "$F/operator" --station "$station" \
+  --private "$work/m21_panda.py" --evaluation "$base/life.XAvdaa/pose.audit"
+ssh radar "cat $base/$R/audit.jsonl" | python3 -B acceptance_check.py "$F/operator" > "$F/eval.json"
+receipt=$(jq -er .frozen "$F/eval.json")
+ssh radar "cd $work && OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 taskset -c 1 ~/ws/.venvs/mesh/bin/python -B m36_score.py /dev/stdin $receipt ../../../held01.S4djij/public.jsonl" < "$F/operator.frozen" > "$F/score"
+python3 -B acceptance_video.py "$F/operator" "$F/media"
+python3 -B acceptance_overlay.py "$F/operator" "$F/replay.png"
+python3 -B -c 'from acceptance_overlay import *; d=Path(sys.argv[1]); outcomes(d/"operator",json.loads((d/"eval.json").read_text())).save(d/"outcomes.png")' "$F"
+~~~
+
+影像以 10 Hz 播放，更新停留各 4 秒。replay.png 的蓝绿色边界是估计包围盒顶面投影，标注损失覆盖整个片段。outcomes.png 和 eval.json 只供实验结束后的评测者查看。该接入使用受限的轨迹策略，未训练 RL，也未验证任意外部方法的代码身份或实现跨策略的统一算力计费。

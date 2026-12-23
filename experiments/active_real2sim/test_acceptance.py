@@ -38,3 +38,17 @@ class Acceptance(unittest.TestCase):
             self.assertEqual(calls.count("end_exploration"),1)
             with self.assertRaises(ValueError):
                 r.handle("retry",{})
+
+    def test_trial_log_is_tamper_evident(self):
+        from vip_host import Journal
+        from acceptance_check import journal
+        with TemporaryDirectory() as d:
+            p = Path(d)/"trace"
+            with p.open("w") as f:
+                j=Journal(f)
+                j.write("request", {"op":"sense"})
+                j.write("reply", {"time_s":0.0})
+            self.assertEqual(len(list(journal(p,{}))),2)
+            p.write_text(p.read_text().replace("sense","other"))
+            with self.assertRaises(ValueError):
+                list(journal(p,{}))
