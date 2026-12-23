@@ -1,6 +1,7 @@
 """Fixed development probes and feedback controller, no Agent or evaluator."""
 import json
 from pathlib import Path
+import argparse
 import sys
 import torch
 
@@ -33,12 +34,14 @@ def explore(s,out):
     return frozen
 
 
-def execute(s,out):
+def execute(s,out,use_initial=False):
     frozen=explore(s,out)
-    models=frozen['models']
+    source='initial' if use_initial else 'models'
+    models=frozen[source]
     s.call(dict(op='end_exploration'))
     for i in range(2):
         plan=policy.initial(models,s.call(dict(op='sense'))['top'])
+        plan['model_source']=source
         plan['controller']=(out/'controller.py').read_text()
         key=digest(plan)
         (out/key).write_text(json.dumps(plan,sort_keys=True,allow_nan=False))
@@ -58,13 +61,17 @@ def execute(s,out):
 
 if __name__=='__main__':
     torch.set_num_threads(1)
-    out=Path(sys.argv[1])
+    parser=argparse.ArgumentParser()
+    parser.add_argument('out',type=Path)
+    parser.add_argument('--initial',action='store_true',help='Use the pre-fit hypotheses for planning only')
+    args=parser.parse_args()
+    out=args.out
     out.mkdir()
     (out/'controller.py').write_bytes(Path(policy.__file__).read_bytes())
     with (out/'trace').open('x') as stream:
         s=Session(None,None,sys.stdin,sys.stdout,Journal(stream).write)
         try:
-            execute(s,out)
+            execute(s,out,args.initial)
         except Exception as e:
             s.record('failure',str(e))
             raise

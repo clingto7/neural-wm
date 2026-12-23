@@ -1,0 +1,43 @@
+"""Local developer regression launcher. The private audit runs after client exit."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+
+def launch(out,seed,initial):
+    if out.exists():
+        raise FileExistsError(out)
+    ssh=['ssh','-o','ClearAllForwardings=yes','radar']
+    base='cd ~/ws/neural-wm-runs/active-real2sim && '
+    directory=subprocess.check_output(ssh+[base+'mktemp -d dev.XXXXXX'],text=True).strip()
+    print(directory,flush=True)
+    station=(base+'cd code/experiments/active_real2sim && MUJOCO_GL=egl OPENBLAS_NUM_THREADS=1 '
+             'OMP_NUM_THREADS=1 taskset -c 0-1 ~/ws/.venvs/mesh/bin/python -Bu m24_life_demo.py '
+             'serve --protocol main --task pose --panda ~/ws/asid/env/robot/inverse_kinematics/franka/panda.xml '
+             f'--audit ../../../{directory}/audit.jsonl --profile B --seed {seed} --budget-s 16')
+    method=[sys.executable,'-B','developer_trial.py',str(out)]
+    if initial:
+        method.append('--initial')
+    with subprocess.Popen(ssh+[station],stdin=-1,stdout=-1) as proc:
+        rc=subprocess.call(method,stdin=proc.stdout,stdout=proc.stdin)
+        proc.stdin.close()
+        status=proc.wait()
+    meta=dict(directory=directory,seed=seed,initial=initial,client=rc,station=status)
+    (out/'run.json').write_text(json.dumps(meta))
+    audit=(base+f'f={directory}/audit.jsonl; ~/ws/.venvs/mesh/bin/python -B '
+           'code/experiments/active_real2sim/m24_audit.py "$f" '
+           '--trusted-sha256 "$(sha256sum "$f"|cut -d" " -f1)"')
+    with (out/'evaluation').open('x') as stream:
+        subprocess.run(ssh+[audit],stdout=stream,check=True)
+    if rc or status:
+        raise RuntimeError(meta)
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('out',type=Path)
+    parser.add_argument('--seed',type=int,default=22)
+    parser.add_argument('--initial',action='store_true')
+    launch(**vars(parser.parse_args()))
