@@ -722,3 +722,70 @@ python3 -B abc_replay.py "$trace" "$d/continuous" --steps 5 > "$d/receipt"
 python3 -B m36_score.py "$d/continuous/model" "$(cat "$d/receipt")" "$held" > "$d/score"
 python3 -B abc_plot.py "$trace" "$d/continuous/replay" "$d/comparison.png"
 ~~~
+
+### 联合拟合、公开观测建场和程序策略开发回归
+
+工作假设为标定桌面上有一个平放的低矮物体。所有坐标、深度及尺寸用米，角度用弧度。物体、train01 与 held01 的文件摘要、取帧和 100 Hz 实测 FK 规则沿用 M36。先用训练轨迹更新并冻结，留出轨迹仅供离线评估。开发数据已反复查看，不能当独立测试集。归档位于 Mac 的 ~/Documents/tmp/neural-wm-active-real2sim/joint.Ni8wpR。
+
+**连续轨迹**。在原两次探测上，第二次以第一次的拟合结果作为物性初值，拼接 100 Hz 的推杆位置，去重交界帧，从初始物体位姿重新积分。合计 31 个顶视监督帧，梯度经过两段轨迹。两段必须同一时钟且接缝 TCP 偏差不超过 2 mm。未复位。旧三假设、四个开放参数，五次试步。留出动作先平均三张预测轮廓再算误差，不更新 0.115731，逐段 0.102095，联合 0.100387。M25 开启方式是 trial --acceptance --compact --refine-steps 5 --joint。abc_replay 与开发回归均不调用 Agent。
+
+~~~sh
+base=$HOME/Documents/tmp/neural-wm-active-real2sim
+d=$(mktemp -d "$base/joint.XXXXXX")
+python3 -B abc_replay.py "$base/accept.gmthk6/operator" "$d/continuous" --joint --steps 5 > "$d/receipt"
+python3 -B m36_score.py "$d/continuous/model" "$(cat "$d/receipt")" "$base/held01.Ok1ds3/public.jsonl" > "$d/score"
+~~~
+
+**静态资产**。public_asset.py 先用 M31 恢复足迹。两路相机各取第一张同步画面，按深度反投影并按足迹裁取点。915 个顶视点和 3879 个腕部点，3 mm 体素去重至 3043 个高斯。半径参数 2.6 mm，各向同性，不透明度 0.85，颜色来自观测。gsplat 1.5.3 随刚体运动渲染前景 RGB、累积深度和 alpha。桌面补齐透射深度，遮挡和有效像素规则沿用 M33。损失为轮廓项、625 倍深度项和遮罩前景 RGB 均方残差。碰撞继续用双盒。高斯位置、尺度和颜色未训练，未补全不可见面。单推七项五次试步，训练目标 0.435276 → 0.422229。留出轮廓 0.263241 → 0.279216，前景颜色 0.131225 → 0.135167。训练改善未迁移。
+
+~~~sh
+# Mac 生成 Gaussian 输入。radar 可用已安装 SAM 和 Hunyuan 的 mesh 环境额外生成网格
+python3 -B public_asset.py "$base/train01.f7rwY2/public.jsonl" "$d/asset"
+# radar 的 active-real2sim 输出根目录，使用未占用的输出名
+OMP_NUM_THREADS=5 OPENBLAS_NUM_THREADS=1 HF_HUB_OFFLINE=1 CUDA_VISIBLE_DEVICES="" \
+  nice -n 12 taskset -c 3-7 ~/ws/.venvs/mesh/bin/python -Bu code/experiments/active_real2sim/public_asset.py \
+  train01.eJqFga/public.jsonl hy01 --weights ../mesh-v2/models --device cpu --steps 12 --resolution 128
+# GPU 端在各自环境运行。C 为实验代码目录。输入为上述资产和固定摘要的公开日志
+python -B "$C/abc_demo.py" fit gaussian.json train.jsonl gs-fit --renderer splat --steps 5 \
+  --open table_friction com_x com_y tool_friction mass Izz tool_restitution
+python -B "$C/abc_demo.py" score gs-fit held.jsonl gs-held
+python -B "$C/asset_preview.py" gs-fit held.jsonl gs-frames.npz
+~~~
+
+**程序策略**。开发者使用公开客户端，固定复用既有探索动作和三个初值。每个种子各跑两个独立会话，每个会话 K=2。工位版本 ee4fa79，m24.1 主协议 B 档，Panda，16 s 预算，1 ms 控制步。14.6 s 连续探索，任务揭示后每次部署 9.7 s。重建用 compact，参数为质心 XY 和两个摩擦。通过顶视图橙色物体与青色标记的上边缘估计偏航和位置，假设初始朝向近似平行、向前推且横杆可见。比较 15 条直推轨迹在三个估计模型下的位置与偏航代价。执行至六成时再次观察并修正终点，单轴最大修正 15 mm。候选预演使用未分段的匀速轨迹，实际执行含中途停顿。未做 RL 训练。
+
+- 初版 7d934a3 仅反馈位置，seed 22 的 live 对应 radar dev.DJzYhk，两次 IoU 0.72296 和 0.74558，均失败。
+- 新版 2c16a47 加入方向反馈并细化候选，seed 22 的 angle 对应 dev.JlovXl。初值对照 initial 对应 dev.0QFSAM。初值 0.88303、0.72435，更新 0.89825、0.72435。
+- seed 23 的 angle23、initial23 分别对应 dev.yOCGPr、dev.7e0yK1。初值 0.86864、0.79517，更新 0.86864、0.82712。
+- 两组都运行了同样的辨识，区别仅在规划用初值还是拟合值。配对检查覆盖日志哈希链、冻结模型、策略文件、部署绑定、请求类型序列和任务起始传感器包。站端自行计算审计摘要并回读打分。未建立独立信任根，未使用 M25 隔离 Agent。不要将这四个起点的通过次数解释成泛化成功率。旧 accept.gmthk6 的私有记录本次已与 radar 重新核对，输出和旧 eval.json 字节一致。
+
+~~~sh
+# Mac 实验目录，radar 工位就绪后运行
+for seed in 22 23; do
+  python3 -B developer_station.py "$d/fit$seed" --seed "$seed"
+  python3 -B developer_station.py "$d/init$seed" --seed "$seed" --initial
+  python3 -B developer_check.py "$d/fit$seed" "$d/init$seed"
+  python3 -B developer_preview.py "$d/fit$seed/outcomes.png" --run "$d/fit$seed"
+  python3 -B acceptance_video.py "$d/fit$seed/trace" "$d/fit$seed/media"
+done
+~~~
+
+**Hunyuan 实测**。radar hy01 在 ee4fa79 下读取当前公开相机对，用顶视点提示 SAM2.1，在顶视单张 RGBA 上运行 Hunyuan3D 2.1，种子 42、12 步、分辨率 128、CPU float32。出现 sam2_video 配置加载为 sam2 的警告。raw.glb 的 SHA-256 为 0de3aae722eea51ae95085d68a9baa3b446d3fc212efe3020e7f9f9abd0c4de7，共 163292 面。沿用旧薄轴判别时 IoU 0.444214，未通过 0.50 阈值。原始三轴范围 1.98715、1.98646、1.98754，厚度比例失真。83b9dc7 在 hy02 对同一个 GLB 枚举三个竖直轴、正反面和四个平面转角，按观测足迹选姿态，沿三轴独立缩放到观测范围。选择轴 2，投影 IoU 0.910554，顶面高度 37.04 mm。高度由两视角点云估计。没有恢复真实背面，也没有对视觉几何求导。该分数是在配准输入上计算，不能用于证明完整形状精度。
+
+A800 2c16a47 固定同一 Hunyuan 双盒碰撞几何，单推打开七项，最多五次试步。完整表面和双盒顶面均用 nvdiffrast，七项初始梯度均非零。完整表面训练目标 0.179798 → 0.178699，留出轮廓误差 0.184000 → 0.191974。双盒训练目标 0.161486 → 0.161296，留出轮廓 0.165444 → 0.168114。以上为建场与物性学习的独立回放，未替换程序策略工位的 compact 建场。gsplat 与栅格目标、碰撞几何和观测分辨率有差异，跨表示不作直接排名。
+
+~~~sh
+# radar 保留已有 GLB 后单独复验。当前版本也可直接用 --weights 从头生成
+OPENBLAS_NUM_THREADS=1 ~/ws/.venvs/mesh/bin/python -B code/experiments/active_real2sim/public_asset.py \
+  train01.eJqFga/public.jsonl hy02 --raw hy01/raw.glb
+# GPU 端使用 hy02 下的两个模型及同一组 train.jsonl 和 held.jsonl
+for name in surface mesh; do
+  python -B "$C/abc_demo.py" fit "$name.json" train.jsonl "$name-fit" --renderer raster --steps 5 \
+    --open table_friction com_x com_y tool_friction mass Izz tool_restitution
+  python -B "$C/abc_demo.py" score "$name-fit" held.jsonl "$name-held"
+  python -B "$C/asset_preview.py" "$name-fit" held.jsonl "$name-frames.npz"
+done
+# Mac 汇总各帧。高斯为观测色，网格和盒子用高度着色
+python3 -B developer_preview.py "$d/assets.png" --held "$base/held01.Ok1ds3/public.jsonl" \
+  --render gsplat "$d/gs-frames.npz" --render surface "$d/hy/surface-frames.npz" --render boxes "$d/hy/mesh-frames.npz"
+~~~
