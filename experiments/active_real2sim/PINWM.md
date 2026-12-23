@@ -182,3 +182,9 @@ done
 ~~~
 
 原生 paper 的历史包在 pin43-paper/actor.zip。按上文替换为 pin42-paper-both 可重建最新样本回复的变体。
+
+### 单会话入口
+
+在 M4 运行时调用 `pinwm_system.method(client, panda, out, python, cases, retries)`。out 为已有空目录，python 传入独立环境 `pin42env/bin/python` 原路径，保留虚拟环境的符号链接。panda 参数仅为接口一致，方法只通过客户端下达 L1 指令。外部 Python 子进程负责 Bullet 搜索和 PPO 训练，均限制到单线程，日志在 out 下。
+
+同一客户端先探测，写出 public.jsonl、frozen.json，提交快照 SHA-256 后获取 brief.json。此后才训练，校验快照与训练副本一致，导出 package.zip 和 digest。先对每个实例各执行一次，若指定重试则按相同顺序对每个实例重试，始终沿用同一包。重试次数须小于工位 K。actions 只记录公开通信，方法不接收审计文件、初态表或结果。该入口不要求跨会话复用开发快照。维护者在服务退出后另行核验和计分。
