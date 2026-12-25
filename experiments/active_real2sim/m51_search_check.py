@@ -41,10 +41,14 @@ def run(root, goal):
     return len(directions) >= 2 and end["contact_ticks"] > 0 and "gain_m" in result
 
 
+def compare(root, goals):
+    checks = [run(root, g) for g in (goals or
+              ["sensitivity", "disagreement", "fixed", "random"])]
+    if not all(checks):
+        sys.exit("need two feasible directions and actual contact with new observations")
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
     root.mkdir()
-    checks = [run(root, g) for g in (sys.argv[2:] or
-              ["sensitivity", "disagreement", "fixed", "random"])]
-    if not any(checks):
-        sys.exit("need two feasible directions and actual contact with new observations")
+    compare(root, sys.argv[2:])
