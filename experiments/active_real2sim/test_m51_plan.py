@@ -85,3 +85,9 @@ class Plan(unittest.TestCase):
         result = plan.readiness(inventory, [item(2)])
         self.assertFalse(result["ready"])
         self.assertEqual(result["missing"], dict(mesh=3, procedural=2))
+
+    def test_collision_proxy_cannot_supply_an_extra_mesh(self):
+        rows = [dict(kind="mesh", identity=name, geometry=f"{i:064x}",
+                     eligible=True, unseen=True)
+                for i, name in enumerate(["plate/model.obj", "plate/plate_col.obj"])]
+        self.assertEqual(plan.readiness(rows, [])["counts"]["mesh"], 1)
