@@ -57,7 +57,7 @@ def candidate(saved, actions, panda, scales, *, noise=.0008, through=None):
     from tempfile import TemporaryDirectory
 
     import m32
-    import m51_scene
+    import m51_attributes
     from m4_world import World
 
     end = actions[-1]["points"][-1]["frame"] if through is None else through
@@ -68,7 +68,7 @@ def candidate(saved, actions, panda, scales, *, noise=.0008, through=None):
         estimate = dict(saved, belief=m32.update(saved["belief"], values))
         with TemporaryDirectory() as tmp:
             path = Path(tmp)/"world"
-            m51_scene.export(estimate, panda, path)
+            m51_attributes.export_snapshot(estimate, panda, path)
             world = World(path)
             try:
                 m, d = world.model, world.data

@@ -86,3 +86,15 @@ class Diagnostics(unittest.TestCase):
         np.testing.assert_allclose(result["response"], [1.4715]*2)
         self.assertEqual(result["rank"], 1)
         self.assertLess(result["checks"][1]["observed"], .08)
+
+    def test_invalid_local_region_cannot_silently_become_uniform(self):
+        import os
+        import m51_scene
+        from test_m51_scene import frame
+        from m51_diagnostics import candidate
+
+        saved = m51_scene.estimate(frame())
+        saved["attributes"] = {"table_mu": {"9999": .08}}
+        with self.assertRaisesRegex(ValueError, "local override"):
+            candidate(saved, m51_scene.probe(saved), os.environ["M4_PANDA"],
+                      {"mass": .01}, through=10)
