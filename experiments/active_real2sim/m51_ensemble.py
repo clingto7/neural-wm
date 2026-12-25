@@ -82,7 +82,7 @@ def export(state, panda, out):
     from pathlib import Path
     import mujoco
     from m4_world import World
-    import m51_scene
+    import m51_attributes
 
     if state["best"] is None:
         raise ValueError("unranked prior")
@@ -90,7 +90,7 @@ def export(state, panda, out):
     root.mkdir()
     for name in ["best", *state["members"]]:
         saved = reset(state, None if name == "best" else name)
-        m51_scene.export(saved, panda, root/name)
+        m51_attributes.export_snapshot(saved, panda, root/name)
         world = World(root/name)
         mujoco.mj_step(world.model, world.data)
         world.reset()

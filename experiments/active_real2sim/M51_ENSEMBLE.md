@@ -1,6 +1,6 @@
 # M5.1 多初值世界与历史回放（#75）
 
-沿用 ADR 0008、GLOSSARY 和 M5_STATION 的开发边界。实现基线 16a3f80。输入固定为 [#72 的两份记录](M51_FIT.md)（四项 SHA-256 已逐项核对），notched-1，B/dev/24，Radar b147031 长推及 2ba927f 短推，同一对象各从帧 0 复位。无随机抽样。只读 public.json 和 top.json。短推在 v1 冻结后用于开发预测，随后加入 v2 拟合，此后不能作为留出。未使用任务、私有状态或接触标签。
+沿用 ADR 0008、GLOSSARY 和 M5_STATION 的开发边界。初始基线 16a3f80，合入 de97f42 后使用 #85 的 m51_attributes.export_snapshot 保留局部摩擦、碰撞缩放及融合显示。输入固定为 [#72 的两份记录](M51_FIT.md)（四项 SHA-256 已逐项核对），notched-1，B/dev/24，Radar b147031 长推及 2ba927f 短推，同一对象各从帧 0 复位。无随机抽样。只读 public.json 和 top.json。短推在 v1 冻结后用于开发预测，随后加入 v2 拟合，此后不能作为留出。未使用任务、私有状态或接触标签。
 
 在 experiments/active_real2sim 使用已有 P、D、M4_PANDA 和 PYTHONPATH，Mac CPU 原生 MuJoCo + Torch，版本同 #72。每次使用新目录。
 
