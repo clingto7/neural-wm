@@ -67,3 +67,22 @@ class FreezeTest(unittest.TestCase):
         bundle.export_cousin(out, 1)
         self.assertEqual(World(out).saved, self.saved[1])
         self.assertEqual(archive.load(self.root, self.sha).world().saved, self.saved[0])
+
+    def test_local_material_collision_and_display_survive_freeze(self):
+        import m51_attributes
+        from m4_world import World
+        import numpy as np
+
+        source = self.root.parent/"variant"
+        m51_attributes.export(self.saved[0], os.environ["M4_PANDA"], source,
+                              table_mu={0: .08}, y_scale={0: .75})
+        variant = World(source)
+        snapshot = variant.saved
+        snapshot["world"]["display_m"] = snapshot["world"]["boxes_m"][:1]
+        out = self.root.parent/"combined"
+        pin = archive.freeze(out, [snapshot], self.history, self.notes)
+        restored = archive.load(out, pin).world().model
+        np.testing.assert_allclose(restored.pair_friction, variant.model.pair_friction)
+        np.testing.assert_allclose(restored.geom("solid_0").size, variant.model.geom("solid_0").size)
+        self.assertGreater(restored.geom("display_0").rgba[3], 0)
+        self.assertEqual(restored.geom("solid_0").rgba[3], 0)
