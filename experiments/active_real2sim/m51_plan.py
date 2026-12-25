@@ -26,13 +26,6 @@ def protocol(panda):
                 sources={p.name: digest(p.read_bytes()) for p in sorted(here.glob("m*.py"))})
 
 
-def object_id(row):
-    name = row["identity"].strip()
-    if name.lower().endswith(".obj") and "/" in name:
-        return name.rsplit("/", 1)[0]
-    return name
-
-
 def readiness(inventory, public):
     """Count trusted evaluator attestations only. Never count seeds or repetitions."""
     counts = dict(mesh=0, procedural=0)
@@ -43,12 +36,12 @@ def readiness(inventory, public):
                 "[0-9a-f]{64}", geometry):
             raise ValueError("invalid inventory")
     for row in public + [r for r in inventory if r.get("unseen") is not True]:
-        identities.add(object_id(row))
+        identities.add(row["identity"].strip())
         geometries.add(row["geometry"])
     for row in inventory:
         if row["identity"].strip().lower().endswith("_col.obj"):
             continue
-        identity, geometry = object_id(row), row["geometry"]
+        identity, geometry = row["identity"].strip(), row["geometry"]
         if (row.get("eligible") is not True or identity in identities
                 or geometry in geometries):
             continue

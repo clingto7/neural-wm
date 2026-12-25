@@ -91,3 +91,10 @@ class Plan(unittest.TestCase):
                      eligible=True, unseen=True)
                 for i, name in enumerate(["plate/model.obj", "plate/plate_col.obj"])]
         self.assertEqual(plan.readiness(rows, [])["counts"]["mesh"], 1)
+
+    def test_distinct_meshes_can_share_a_source_directory(self):
+        rows = [dict(kind="mesh", identity="source/" + name, geometry=f"{i:064x}",
+                     eligible=True, unseen=True)
+                for i, name in enumerate(["cup.obj", "plate.obj", "cup_col.obj"])]
+        self.assertEqual(plan.readiness(rows, [])["counts"]["mesh"], 2)
+        self.assertEqual(plan.readiness(rows, rows[:1])["counts"]["mesh"], 1)
