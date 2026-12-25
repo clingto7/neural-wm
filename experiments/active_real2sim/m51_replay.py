@@ -80,6 +80,11 @@ def model(saved, *, full=False):
     import m32
 
     from m51_table import table_geom
+    from m51_attributes import local_overrides, apply_overrides
+
+    overrides = local_overrides(saved)
+    if any(overrides) and not full:
+        raise ValueError("single box cannot represent local overrides")
 
     w = saved["world"]
     table = table_geom(w["table"])
@@ -91,6 +96,8 @@ def model(saved, *, full=False):
         saved = dict(saved, world=dict(w, boxes_m=[bounds.tolist()]))
     root = ET.fromstring(m32.model_xml(saved))
     root.find("option").set("timestep", ".001")
+    if any(overrides):
+        apply_overrides(root, *overrides, keep_visual=False)
     surface = root.find(".//geom[@name='table']")
     if full:
         surface.attrib.update(type="box", pos=m32.numbers(table["pos"]),
