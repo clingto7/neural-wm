@@ -297,9 +297,6 @@ def verify(root):
     for budget, receipt in result["snapshots"].items():
         if max(receipt["through"], receipt["frame"]) > int(budget):
             raise ValueError("future prefix")
-        if receipt["path"] in seen:
-            continue
-        seen.add(receipt["path"])
         bundle = load(root/receipt["path"], receipt["sha256"])
         if any(receipt[key] != bundle.notes[key] for key in ("frame", "through")):
             raise ValueError("receipt does not match frozen clock")
@@ -307,6 +304,9 @@ def verify(root):
             reply = event["reply"]
             if max(reply.get("frame", 0), reply.get("through", 0)) > int(budget):
                 raise ValueError("future observation")
+        if receipt["path"] in seen:
+            continue
+        seen.add(receipt["path"])
         for i in range(len(bundle)):
             world = bundle.world(i)
             try:

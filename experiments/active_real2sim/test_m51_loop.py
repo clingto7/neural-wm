@@ -238,3 +238,29 @@ class Loop(unittest.TestCase):
         audit = json.loads((root/"cost.json").read_text())
         self.assertEqual(audit["frame"], result["frame"])
         self.assertGreater(audit["contact_ticks"], 0)
+
+
+class ReceiptReuse(unittest.TestCase):
+    def test_duplicate_path_still_checks_digest_and_time(self):
+        import json
+        from pathlib import Path
+        import tempfile
+        from unittest.mock import patch
+        from m51_loop import verify
+
+        valid = dict(path="prefix-1", frame=200, through=200, sha256="a"*64)
+        with tempfile.TemporaryDirectory() as tmp, patch("m51_freeze.load") as load:
+            def checked_load(path, sha):
+                if sha != valid["sha256"]:
+                    raise ValueError("invalid digest")
+                return load.return_value
+
+            load.side_effect = checked_load
+            load.return_value.notes = valid
+            load.return_value.history = []
+            for budget, forged in [("0", dict(valid, frame=0, through=0)),
+                                   ("300", dict(valid, sha256="b"*64))]:
+                snapshots = {"200": valid, budget: forged, "400": valid}
+                (Path(tmp)/"result.json").write_text(json.dumps(dict(snapshots=snapshots, final=valid)))
+                with self.subTest(budget=budget), self.assertRaises(ValueError):
+                    verify(Path(tmp))
