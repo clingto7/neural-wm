@@ -51,3 +51,29 @@ class Protocol(unittest.TestCase):
                                capture_output=True)
             self.assertEqual(r.returncode, 2)
             self.assertFalse(path.exists())
+
+    def test_motion(self):
+        import time
+        with session("--profile", "ideal") as (c, rows):
+            obs = c.call("sense")
+            q = obs["encoder"]["joint_rad"]
+            def send(t, target, level="L0"):
+                return c.call("trajectory", level=level, points=[dict(frame=t,target=target)])
+            self.assertIn("error", send(10, [2.]*7))
+            self.assertTrue(send(600, [q[0]+.15,*q[1:]])["ok"])
+            time.sleep(.09)
+            mid = c.call("sense")
+            self.assertGreater(mid["encoder"]["joint_rad"][0], q[0])
+            self.assertLess(mid["frame"], 600)
+            self.assertIn("error", send(1, q))
+            self.assertGreater(send(420, q)["replaced"], 0)
+            time.sleep(.5)
+            self.assertEqual(c.call("sense")["frame"], 420)
+            self.assertEqual(c.call("sense")["frame"], 420)
+            self.assertIn("error", send(700, [0.]*7, "L1"))
+            self.assertIn("error", send(700, [1.,1.,1.,0.,1.,0.,0.], "L1"))
+            self.assertTrue(send(900, [0.,-.16,.19,0.,.99979998,.02,0.], "L1")["ok"])
+            time.sleep(.6)
+            tcp = c.call("sense")["encoder"]["world_T_tcp"]
+            self.assertAlmostEqual(tcp[0][3], 0., delta=.002)
+            self.assertAlmostEqual(tcp[1][0], .04, delta=.01)

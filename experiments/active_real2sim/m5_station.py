@@ -3,7 +3,9 @@ import argparse
 import sys
 from pathlib import Path
 
-from m21_server import emit, serve
+from m21_server import emit
+from m5_control import Servo
+from m5_clock import stream
 from m22_server import PandaDevice
 from m22_sensors import Sensors
 from m23_trajectory import PandaPlant, Trajectories
@@ -20,10 +22,17 @@ class Session(TaskSession):
     def command(self, request, rig, record):
         if request == {"op": "capabilities"}:
             return dict(version=VERSION, robot="Panda", units=["m", "rad", "s"],
-                        sensors=["encoder", "top", "wrist"], modes=[])
+                        sensors=["encoder", "top", "wrist"], **self.servo.capabilities())
         if request["op"] == "trajectory":
-            raise ValueError
-        return super().command(request, rig, record)
+            if self.phase not in ("exploration", "deployment"):
+                raise ValueError
+            return self.servo.submit(request)
+        reply = super().command(request, rig, record)
+        if request["op"] == "sense":
+            reply["frame"] = self.servo.frame
+        elif request["op"] in ("deploy", "end_attempt", "end_exploration"):
+            self.servo.reset()
+        return reply
 
 
 def run(args, audit):
@@ -59,7 +68,8 @@ def run(args, audit):
         life = Session(station, reset, incident, log, task=args.task, seed=args.seed,
                        cases=args.cases, k=args.k)
         try:
-            serve(rig, sys.stdin, sys.stdout, audit, extensions=life.extensions())
+            life.servo = Servo(control)
+            stream(rig, audit, life, sys.stdin, sys.stdout)
         finally:
             life.event("session_end")
     finally:
