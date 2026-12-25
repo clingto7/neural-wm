@@ -133,8 +133,15 @@ def build(root, seeds, imports):
         for budget in BUDGETS:
             for arm in ARMS:
                 folder = root/f"{seed}-{budget}"/arm
-                if (folder/"sha256").exists():
-                    records.append(summary(folder, seed, budget, arm))
+                if not folder.exists():
+                    continue
+                try:
+                    record = summary(folder, seed, budget, arm)
+                except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+                    # Only the assigned coordinates are trusted after verification fails.
+                    record = dict(seed=seed, budget_ms=budget, arm=arm, actor="script",
+                                  source=str(folder), failure=f"{type(exc).__name__}: {exc}")
+                records.append(record)
     rows = curve(records)
     extra = [external(path) for path in imports]
     skipped = []

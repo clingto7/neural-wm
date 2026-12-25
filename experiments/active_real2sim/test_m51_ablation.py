@@ -189,3 +189,27 @@ class Ablation(unittest.TestCase):
                                    artifact="score", sha256=ab.digest(artifact)))
             with self.assertRaises(ValueError):
                 report.external(folder)
+
+
+class IncompleteBatch(unittest.TestCase):
+    def test_bad_rows_do_not_abort_other_seeds(self):
+        import tempfile
+        from pathlib import Path
+        import m51_ablation_report as report
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for seed in ab.SEEDS:
+                folder = root/f"{seed}-0"/"A"
+                folder.mkdir(parents=True)
+                ab.freeze(folder, dict(seed=seed, arm="A", actor="script", frame=0,
+                                       budget_ms=0, block=ab.BLOCK, wall_s=1,
+                                       used=["sense"], allowed=["sense"]))
+            (root/"43-0/A/result.json").write_text("{}")
+            (root/"71-0/A/sha256").unlink()
+            index = report.build(root, ab.SEEDS, [])
+            bad = [r for r in index["rows"] if r["status"] == "failed"]
+            self.assertEqual(len(bad), 3)
+            self.assertIn("station.audit", bad[0]["failure"])
+            self.assertIn("changed freeze", bad[1]["failure"])
+            self.assertIn("sha256", bad[2]["failure"])
+            self.assertEqual(index["pairs"], [])
