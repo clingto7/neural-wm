@@ -42,6 +42,22 @@ class Fusion(unittest.TestCase):
             single["world"]["display_m"],
         )
 
+    def test_repeated_clear_rays_carve_without_surface_hits(self):
+        from m22_sensors import raw
+        from test_m51_scene import frame
+
+        depth = np.zeros((100, 100), "<f4")
+        depth[:, 65:] = 1.1
+        rows = [frame(), frame()]
+        for i, row in enumerate(rows):
+            row["frame"] = i * 100
+            row["top"]["time_s"] = row["encoder"]["time_s"] = i / 10
+            row["wrist"] = dict(row["top"], depth_m=raw(depth))
+        result = fusion.fuse(rows)
+        self.assertFalse(np.any(result["hits"]))
+        self.assertNotEqual(result["collision"], result["initial"]["world"]["boxes_m"])
+        self.assertEqual(result["display"], result["collision"])
+
     def test_exported_display_does_not_collide(self):
         import os
         import tempfile

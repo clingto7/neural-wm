@@ -133,7 +133,7 @@ def fuse(rows):
         hits=hits.tolist(),
         free=free.tolist(),
         covered=int(np.count_nonzero(hits + free)),
-        display=boxes(visual) if support.any() else base,
+        display=boxes(visual) if visual.any() and (support.any() or (inside & clear).any()) else base,
         collision=boxes(solid) if solid.any() and (inside & clear).any() else base,
     )
 
