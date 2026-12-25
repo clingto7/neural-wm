@@ -8,7 +8,7 @@ import shutil
 import mujoco
 import numpy
 
-import m51_scene
+import m51_attributes
 from m4_world import World, digest
 
 VERSION = "m51-freeze-1"
@@ -49,7 +49,7 @@ def freeze(root, snapshots, history, notes, *, panda_path=None, programs=()):
     root.mkdir()
     source = root/"source"
     source.mkdir()
-    modules = ("m51_freeze", "m51_scene", "m51_table", "m32", "m4_world", "panda",
+    modules = ("m51_attributes", "m51_params", "m51_fusion", "m51_freeze", "m51_scene", "m51_table", "m32", "m4_world", "panda",
                "protocol", "target_client", "m22_sensors", "m22_server", "m23_trajectory",
                "m5_control", "m21_server")
     for path in [*(Path(__file__).with_name(m+".py") for m in modules), *map(Path, programs)]:
@@ -57,7 +57,7 @@ def freeze(root, snapshots, history, notes, *, panda_path=None, programs=()):
             raise ValueError("duplicate program")
         shutil.copyfile(path, source/path.name)
     for i, saved in enumerate(snapshots):
-        m51_scene.export(saved, panda, root/str(i))
+        m51_attributes.export_snapshot(saved, panda, root/str(i))
     shutil.copyfile(panda, root/"0/panda.xml")
     data = dict(files=_inventory(root), version=VERSION, count=len(snapshots), history=history, notes=notes,
                 python=platform.python_version(), numpy=numpy.__version__, mujoco=mujoco.__version__)
