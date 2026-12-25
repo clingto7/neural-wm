@@ -51,3 +51,5 @@ M51_LOOP_REPLAY="$TMPDIR/replay" "$P" -B -m unittest test_m51_loop.Loop.test_rev
 ~~~
 
 本轮隔离复核沿用上文环境和审查摘要，5600 帧 EOF 脚本早停，接触 1163 帧，6000 档复用末包。未调用在线 Agent。
+
+评测进程还在每次封存时接收回执，用自己转发的工位回包维护 frame 和 through，据此更新未跨过的预算档。研发进程退出后逐档比对最终索引与在线记录，不允许在写入 receipts.json 前将中间档替换成较早的合法包。连接丢失且无法提交末次回执时拒绝验收。

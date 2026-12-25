@@ -323,3 +323,31 @@ class ReceiptReuse(unittest.TestCase):
                 (root/f"{name}.json").write_text(json.dumps(index))
             with self.assertRaises(ValueError):
                 verify(root)
+
+    def test_substitution_before_bind_cannot_rewrite_online_index(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from m51_loop import bind, register_prefix
+        from m4_world import digest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            budgets = [0, 100, 200]
+            (root/"budgets.json").write_text(json.dumps(budgets))
+            index = {}
+            for i, t in enumerate(budgets):
+                path = root/"public"/f"prefix-{i}"
+                path.mkdir(parents=True)
+                file = path/"freeze.json"
+                file.write_text(str(t))
+                receipt = dict(path=path.name, frame=t, through=t, sha256=digest(file))
+                register_prefix(index, budgets, receipt, t, t)
+            with self.assertRaises(ValueError):
+                register_prefix(index, budgets, receipt, 300, 300)
+            result = root/"public/result.json"
+            result.write_text(json.dumps(dict(snapshots=dict(index, **{"100": index["0"]}), final=receipt)))
+            with self.assertRaisesRegex(ValueError, "online"):
+                bind(root, index)
+            result.write_text(json.dumps(dict(snapshots=index, final=receipt)))
+            self.assertEqual(bind(root, index)["snapshots"], index)

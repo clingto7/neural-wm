@@ -244,7 +244,7 @@ def append(session, request):
             time.sleep(.05)
 
 
-def run(client, root, budgets, decide, *, reveal=True):
+def run(client, root, budgets, decide, *, reveal=True, publish=None):
     import m51_agent
     import m51_scene
     from m51_freeze import freeze
@@ -273,7 +273,10 @@ def run(client, root, budgets, decide, *, reveal=True):
             programs.extend(Path(__file__).with_name(f"m51_{name}.py") for name in
                             ("agent", "collaborate", "search", "disagreement", "diagnostics", "safety"))
         sha = freeze(path, state["worlds"], s.history, notes, programs=programs)
-        return dict(path=path.name, sha256=sha, frame=s.frame, through=s.through)
+        receipt = dict(path=path.name, sha256=sha, frame=s.frame, through=s.through)
+        if publish is not None and not s.disconnected:
+            publish(receipt)
+        return receipt
 
     result = explore(session, budgets, lambda s: decide(s, state), seal)
     result.update(frame=session.frame, notes=notes)
@@ -427,7 +430,8 @@ def worker(mode, budgets):
     context = isolate()
     from target_client import TargetClient
     client = TargetClient(sys.stdin, sys.stdout)
-    run(client, Path.cwd(), budgets, {"smoke": smoke, "terminal": terminal}[mode], reveal=False)
+    run(client, Path.cwd(), budgets, {"smoke": smoke, "terminal": terminal}[mode], reveal=False,
+        publish=lambda receipt: client.call("prefix", receipt=receipt))
     context.free()
 
 
@@ -441,6 +445,8 @@ def evaluate(root, budgets, mode, station):
     command = [sys.executable, "-B", str(Path(__file__).resolve()), "_worker", mode,
                *map(str, budgets)]
     client = TargetClient(station.stdout, station.stdin)
+    online = {}
+    frame = through = 0
     with subprocess.Popen(command, cwd=work, env=env, stdin=-1, stdout=-1, text=True) as proc:
         try:
             proof = json.loads(proc.stdout.readline())
@@ -448,12 +454,19 @@ def evaluate(root, budgets, mode, station):
             for line in proc.stdout:
                 request = json.loads(line)
                 op = request.get("op")
-                if op == "review":
+                if op == "prefix":
+                    register_prefix(online, budgets, request["receipt"], frame, through)
+                    answer = "{}"
+                elif op == "review":
                     print(json.dumps(request["prompt"]), flush=True)
                     answer = sys.stdin.readline() or '{"action":"stop","reason":"reviewer exited"}'
                 elif op in ("capabilities", "trajectory", "sense"):
                     try:
-                        answer = json.dumps(client.call(**request))
+                        reply = client.call(**request)
+                        frame = reply.get("frame", frame)
+                        if op == "trajectory" and reply.get("ok"):
+                            through = reply["through"]
+                        answer = json.dumps(reply)
                     except EOFError:
                         proc.stdin.close()
                         break
@@ -465,7 +478,7 @@ def evaluate(root, budgets, mode, station):
             proc.stdout.close()
     if proc.returncode:
         raise RuntimeError("method failed")
-    result = bind(root)
+    result = bind(root, online)
     for path in work.iterdir():
         if path.name == "result.json" or path.name.startswith("prefix-"):
             path.rename(root/path.name)
@@ -478,7 +491,16 @@ def evaluate(root, budgets, mode, station):
     return result
 
 
-def bind(root):
+def register_prefix(index, budgets, receipt, frame, through):
+    """Assign each publication by the evaluator's observed station clock."""
+    if (receipt["frame"], receipt["through"]) != (frame, through):
+        raise ValueError("online clock mismatch")
+    for limit in budgets:
+        if max(frame, through) <= limit:
+            index[str(limit)] = receipt
+
+
+def bind(root, online):
     from m4_world import digest as checksum
     work = root/"public"
     if any(p.is_symlink() for p in work.rglob("*")):
@@ -487,7 +509,9 @@ def bind(root):
     budgets = json.loads((root/"budgets.json").read_text())
     if set(result["snapshots"]) != set(map(str, budgets)):
         raise ValueError("incomplete budgets")
-    final = result["snapshots"][str(max(budgets))]
+    if result["snapshots"] != online:
+        raise ValueError("online receipts mismatch")
+    final = online[str(max(budgets))]
     if final != result["final"]:
         raise ValueError("missing final freeze")
     for receipt in result["snapshots"].values():
