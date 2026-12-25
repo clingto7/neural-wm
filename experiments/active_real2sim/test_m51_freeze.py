@@ -86,3 +86,9 @@ class FreezeTest(unittest.TestCase):
         np.testing.assert_allclose(restored.geom("solid_0").size, variant.model.geom("solid_0").size)
         self.assertGreater(restored.geom("display_0").rgba[3], 0)
         self.assertEqual(restored.geom("solid_0").rgba[3], 0)
+        import m51_replay
+        measured = m51_replay.model(archive.load(out, pin).world().saved, full=True)
+        np.testing.assert_allclose(measured.geom("solid_0").size, restored.geom("solid_0").size)
+        np.testing.assert_allclose(measured.pair_friction, restored.pair_friction)
+        with self.assertRaisesRegex(ValueError, "local overrides"):
+            m51_replay.model(snapshot)
