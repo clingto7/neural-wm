@@ -42,7 +42,7 @@ def _view(world, top):
     import torch
 
     rgb, depth = decode_camera(top)
-    height = max(b[5] for b in world["boxes_m"])
+    height = max(b[5] for b in world.get("display_m", world["boxes_m"]))
     plane = top["world_T_camera"][2][3]-world["origin_m"][2]
     dz = plane-depth
     valid = (depth > 0) & (dz < height+.012) & np.isfinite(depth)

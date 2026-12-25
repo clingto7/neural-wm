@@ -7,7 +7,7 @@ import torch
 def build(world, pitch=.008):
     """Copy the estimated visible top surface. No collider references retained."""
     points = []
-    for x, y, _, right, back, z in world["boxes_m"]:
+    for x, y, _, right, back, z in world.get("display_m", world["boxes_m"]):
         nx = math.ceil((right-x)/pitch)
         ny = math.ceil((back-y)/pitch)
         for i in range(nx):
