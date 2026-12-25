@@ -1,9 +1,10 @@
 """Absolute deadlines during deployment, active ticks only during exploration."""
+
 import os
 import time
 
-from m21_server import serve
 from m4_clock import Realtime
+from m21_server import serve
 
 
 class Stream(Realtime):
@@ -12,10 +13,10 @@ class Stream(Realtime):
         servo = life.servo
         active = life.phase == "deployment" or (life.phase == "exploration" and servo.pending)
         if active and self.start is None:
-            self.start = time.monotonic()-self.elapsed()
-            self.peak_lag = 0.
+            self.start = time.monotonic() - self.elapsed()
+            self.peak_lag = 0.0
         while active:
-            delay = self.start+self.elapsed()+self.plant.dt-time.monotonic()
+            delay = self.start + self.elapsed() + self.plant.dt - time.monotonic()
             if delay > 0:
                 return delay
             self.peak_lag = max(self.peak_lag, -delay)
@@ -61,4 +62,4 @@ def stream(rig, audit, life, source, output):
         elif life.phase == "exploration":
             life.event("end_exploration", reason="stream_closed")
         life.servo.reset()
-        life.event("clock_session", wall_s=time.monotonic()-clock.wall)
+        life.event("clock_session", wall_s=time.monotonic() - clock.wall)

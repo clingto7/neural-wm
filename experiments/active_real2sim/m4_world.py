@@ -86,6 +86,7 @@ class World:
         self.plant = PandaPlant(self)
         self.control = Trajectories(self.plant, budget_s)
         self.sensors = None
+        self._servo = None
         self.reset()
 
     def reset(self, xy_yaw=None, joints=None):
@@ -105,8 +106,18 @@ class World:
             raise ValueError("invalid initial pose")
         mj.mj_forward(self.model, d)
         self.control.start_s = d.time
+        if self._servo is not None:
+            self._servo.reset()
         if self.sensors:
             self.sensors.reset_stream()
+
+    @property
+    def system0(self):
+        """Use the same frame and replacement semantics as the M5 station."""
+        if self._servo is None:
+            from m5_control import Servo
+            self._servo = Servo(self.control)
+        return self._servo
 
     def encoders(self):
         return self.data.time, self.data.qpos[:7].copy()
