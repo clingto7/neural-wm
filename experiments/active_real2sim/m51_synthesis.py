@@ -1,6 +1,7 @@
 """CPU-only synthesis of pinned public development runs."""
 import argparse
 import hashlib
+import math
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -89,12 +90,45 @@ def replacements(folder):
     return result
 
 
-def diagnostics(root):
-    folder = root/"p1-73/run.gbdvas"
+def optimizer_digest(data):
+    """Pin scientific inputs and outputs independently of measured runtime costs."""
+    def stable(value):
+        if isinstance(value, dict):
+            normalized = {}
+            for key, item in value.items():
+                if key in ("seconds", "shared_forward_seconds", "peak_rss"):
+                    if type(item) not in (int, float) or not math.isfinite(item) or item < 0:
+                        raise ValueError(f"invalid measurement: {key}")
+                    normalized[key] = 0
+                else:
+                    normalized[key] = stable(item)
+            return normalized
+        if isinstance(value, list):
+            return [stable(v) for v in value]
+        return value
+
+    raw = json.dumps(stable(data), sort_keys=True, allow_nan=False).encode()
+    return hashlib.sha256(raw).hexdigest()
+
+
+OPTIMIZER_PINS = {'frozen.json': '669b88c6d8c1ebaa19ca505a2505febc89c32c7939f15e547c5d18a583fada0d', 'dev.json': 'e33ec9a70fe202415d4e6ca09c79e578c63470b5962f03bf81a963a340097217'}
+
+
+def diagnostics(root, replay=None):
+    def source(name):
+        if replay is None:
+            return pinned(root/"p1-73/run.gbdvas", name)
+        data = (replay/name).read_bytes()
+        value = json.loads(data)
+        if optimizer_digest(value) != OPTIMIZER_PINS[name]:
+            raise ValueError(f"optimizer replay mismatch: {name}")
+        result.setdefault("replay_sha256", {})[name] = hashlib.sha256(data).hexdigest()
+        return value
+
     result = dict(equal={}, proposals={},
                   probability=pinned(root/"p1-76/run.iYjk8s", "result.json"))
-    for fit, test in zip(pinned(folder, "frozen.json")["runs"],
-                         pinned(folder, "dev.json")["results"], strict=True):
+    for fit, test in zip(source("frozen.json")["runs"],
+                         source("dev.json")["results"], strict=True):
         if any(fit[k] != test[k] for k in ("method", "equal", "seed")):
             raise ValueError("unmatched optimizer")
         before, after = test["before"], test["after"]
@@ -191,42 +225,42 @@ def budgets(root, panda, out):
     source = root/"p1-90/paired90"
     panda_hash = hashlib.sha256(panda.read_bytes()).hexdigest()
     runs, cache, gains = {}, {}, {}
-    arms = "A B C D E F G observe random script traditional".split()
-    for seed in (17, 43, 71):
-        for limit in (0, 10000, 30000):
-            for arm in arms:
-                key = f"{seed}-{limit}/{arm}"
-                path = source/key
-                if not (path/"sha256").is_file():
-                    runs[key] = dict(status="missing")
-                    continue
-                digest = (path/"sha256").read_text().strip()
-                x = checked(path/"result.json", digest)
-                if (x["seed"], x["budget_ms"], x["arm"], x["block"], x["panda"]) != (
-                        seed, limit, arm, "m5.1/B/dev/notched-1/24/mujoco", panda_hash):
-                    raise ValueError(f"wrong block {key}")
-                fields = ("arm", "budget_ms", "seed", "frame", "block", "actor", "code",
-                          "menu_sha256", "panda", "wall_s", "total_s", "allowed", "used")
-                row = runs[key] = {k: x[k] for k in fields if k in x}
-                row.update(sha256=digest, status=run_status(x))
-                if row["status"] != "available":
-                    continue
-                if not 0 <= x["frame"] <= limit:
-                    raise ValueError(f"invalid frame {key}")
-                saved = x["estimate"]
-                if saved["belief"]["values"]["table_friction"] != x["mu"]:
-                    raise ValueError(f"wrong friction {key}")
-                signature = json.dumps(saved, sort_keys=True)
-                if signature not in cache:
-                    with tempfile.TemporaryDirectory(dir=out) as tmp:
-                        cache[signature] = evaluate_estimate(
-                            saved, panda, Path(tmp)/"world", root/"p1-88/main.qbT46k/paired")
-                row.update(cache[signature], status="scored")
-                if limit:
-                    base = runs[f"{seed}-0/{arm}"]
-                    if base["status"] == "scored" and all(
-                            base[k] == row[k] for k in ("actor", "menu_sha256", "code")):
-                        gains[key] = {k: base["metrics"][k]-v for k, v in row["metrics"].items()}
+    from m51_ablation_report import build, SEEDS
+
+    for audit in build(source, SEEDS, [])["rows"]:
+        seed, limit, arm = audit["seed"], audit["budget_ms"], audit["arm"]
+        key = f"{seed}-{limit}/{arm}"
+        if audit["status"] != "ok":
+            runs[key] = {k: audit[k] for k in ("status", "failure") if k in audit}
+            continue
+        path = source/key
+        digest = audit["sha256"]
+        x = checked(path/"result.json", digest)
+        if (x["seed"], x["budget_ms"], x["arm"], x["block"], x["panda"]) != (
+                seed, limit, arm, "m5.1/B/dev/notched-1/24/mujoco", panda_hash):
+            raise ValueError(f"wrong block {key}")
+        fields = ("arm", "budget_ms", "seed", "frame", "block", "actor", "code",
+                  "menu_sha256", "panda", "wall_s", "total_s", "allowed", "used")
+        row = runs[key] = {k: x[k] for k in fields if k in x}
+        row.update(sha256=digest, status=run_status(x))
+        if row["status"] != "available":
+            continue
+        if not 0 <= x["frame"] <= limit:
+            raise ValueError(f"invalid frame {key}")
+        saved = x["estimate"]
+        if saved["belief"]["values"]["table_friction"] != x["mu"]:
+            raise ValueError(f"wrong friction {key}")
+        signature = json.dumps(saved, sort_keys=True)
+        if signature not in cache:
+            with tempfile.TemporaryDirectory(dir=out) as tmp:
+                cache[signature] = evaluate_estimate(
+                    saved, panda, Path(tmp)/"world", root/"p1-88/main.qbT46k/paired")
+        row.update(cache[signature], status="scored")
+        if limit:
+            base = runs[f"{seed}-0/{arm}"]
+            if base["status"] == "scored" and all(
+                    base[k] == row[k] for k in ("actor", "menu_sha256", "code")):
+                gains[key] = {k: base["metrics"][k]-v for k, v in row["metrics"].items()}
     contrasts = {}
     for key, row in runs.items():
         block, arm = key.split("/")
@@ -274,10 +308,11 @@ def main():
     for name in ("root", "panda", "out"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--loop", type=Path)
+    parser.add_argument("--optim-replay", type=Path)
     args = parser.parse_args()
     args.out.mkdir()
     r = replacements(args.root/"p1-88/main.qbT46k/paired")
-    d = diagnostics(args.root)
+    d = diagnostics(args.root, args.optim_replay)
     report = dict(version="m5.1-public-91-v1", pins=PINS, verdict=verdict(r, d),
                   replacements=r, diagnostics=d, frozen84=clean_load(args.root, args.loop),
                   budget90=budgets(args.root, args.panda, args.out))
