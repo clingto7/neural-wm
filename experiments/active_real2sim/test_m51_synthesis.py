@@ -76,3 +76,42 @@ class Synthesis(unittest.TestCase):
         self.assertEqual(syn.arm_gain(base, other), {"mean_mm": -2})
         for change in (dict(status="failed"), dict(seed=43), dict(frame=5000), dict(code="z")):
             self.assertIsNone(syn.arm_gain(base, dict(other, **change)))
+
+
+class AuditGate(unittest.TestCase):
+    def test_digest_alone_cannot_replace_the_station_audit(self):
+        import tempfile
+        import hashlib
+        import m51_ablation as ab
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root/"p1-90/paired90/17-0/A"
+            folder.mkdir(parents=True)
+            panda = Path(__file__)
+            ab.freeze(folder, dict(arm="A", actor="script", seed=17, block=ab.BLOCK,
+                                   budget_ms=0, frame=0, used=["sense"], allowed=["sense"],
+                                   wall_s=1, panda=hashlib.sha256(panda.read_bytes()).hexdigest()))
+            rows = syn.budgets(root, panda, root)["runs"]
+            self.assertEqual(rows["17-0/A"]["status"], "failed")
+            self.assertIn("station.audit", rows["17-0/A"]["failure"])
+            self.assertEqual(rows["17-0/B"]["status"], "missing")
+
+
+class OptimizerReplay(unittest.TestCase):
+    def test_only_resource_measurements_may_change(self):
+        run = dict(seed=17, seconds=2, trace=[dict(loss=.001, seconds=1)])
+        old = syn.optimizer_digest(dict(runs=[run], peak_rss=999, shared_forward_seconds=1))
+        run.update(seconds=3)
+        run["trace"][0]["seconds"] = 2
+        data = dict(runs=[run], peak_rss=888, shared_forward_seconds=5)
+        self.assertEqual(old, syn.optimizer_digest(data))
+        run["trace"][0]["loss"] = .002
+        self.assertNotEqual(old, syn.optimizer_digest(data))
+
+    def test_resource_keys_are_bound_and_must_be_measurements(self):
+        pin = syn.optimizer_digest(dict(seconds=0, peak_rss=42))
+        self.assertNotEqual(pin, syn.optimizer_digest(dict(seconds=0)))
+        for bad in (None, True, -1, "no measurement", float("inf"), float("nan")):
+            with self.subTest(value=bad), self.assertRaises(ValueError):
+                syn.optimizer_digest(dict(runs=[dict(seconds=bad)]))
