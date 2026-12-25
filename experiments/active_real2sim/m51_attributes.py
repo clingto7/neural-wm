@@ -110,10 +110,32 @@ def export(base, panda, out, *, x_m=None, top_m=None, y_scale=None, masses_kg=No
                                    x_m=x_m, top_m=top_m)
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         stage = Path(tmp)/"world"
-        manifest = m51_scene.export(saved, panda, stage)
-        if scales or friction:
-            _patch(stage, manifest, scales, friction)
+        manifest = export_snapshot(saved, panda, stage)
         stage.rename(out)
+    return manifest
+
+
+def export_snapshot(saved, panda, out):
+    """Restore local overrides without re-applying already baked mass and pose edits."""
+    exporter = m51_scene
+    if "display_m" in saved["world"]:
+        import m51_fusion as exporter
+    attrs = saved.get("attributes", {})
+    overrides = []
+    for name in ("y_scale", "table_mu"):
+        values = {}
+        for key, value in attrs.get(name, {}).items():
+            i = int(key)
+            if (str(i) != str(key) or not 0 <= i < len(saved["world"]["boxes_m"])
+                    or i in values or not np.isfinite(value) or value <= 0):
+                raise ValueError("invalid local override")
+            if name == "table_mu":
+                m32.update(saved["belief"], {"table_friction": value})
+            values[i] = value
+        overrides.append(values)
+    manifest = exporter.export(saved, panda, out)
+    if any(overrides):
+        _patch(Path(out), manifest, *overrides)
     return manifest
 
 
