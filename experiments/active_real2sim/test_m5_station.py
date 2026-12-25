@@ -77,3 +77,46 @@ class Protocol(unittest.TestCase):
             tcp = c.call("sense")["encoder"]["world_T_tcp"]
             self.assertAlmostEqual(tcp[0][3], 0., delta=.002)
             self.assertAlmostEqual(tcp[1][0], .04, delta=.01)
+
+    def test_deadlines(self):
+        import time
+        with session("--budget-s", ".24") as (c,rows):
+            first = c.call("sense")
+            self.assertNotIn("goal", first)
+            self.assertIn("error",c.call("observe"))
+            self.assertIn("error",c.call("push"))
+            c.call("end_exploration",snapshot_sha256="b"*64)
+            self.assertIn("error",c.call("sense"))
+            binding = dict(policy="c"*64,weights="none",world="empty",tools="json",
+                           permissions="L0",feedback="closed_loop")
+            self.assertEqual(c.call("deploy",**binding)["case"],0)
+            time.sleep(.35)
+            self.assertIn("error",c.call("sense"))
+            self.assertIn("error",c.call("deploy",**dict(binding,policy="d"*64)))
+            self.assertEqual(c.call("deploy",**binding)["case"],1)
+        ends = [r for r in rows if r["event"]=="end_attempt"]
+        self.assertEqual([r["reason"] for r in ends],["timeout","stream_closed"])
+        self.assertEqual(ends[0]["frame"],240)
+
+    def test_targets(self):
+        for mode in ("numeric","image"):
+            for task in ("pose","region"):
+                with self.subTest(mode=mode,task=task), session("--mode",mode,"--task",task) as (c,rows):
+                    self.assertNotIn("goal",c.call("sense"))
+                    brief = c.call("end_exploration",snapshot_sha256="a"*64)["brief"]
+                    self.assertEqual(brief["mode"],mode)
+                    goals = []
+                    for i in range(2):
+                        c.call("deploy",policy="b"*64,weights="none",world="empty",
+                               tools="json",permissions="L0",feedback="closed_loop")
+                        packet = c.call("sense")
+                        self.assertEqual(set(packet),{"frame","encoder","top","wrist","goal"})
+                        goal = packet["goal"]
+                        if mode=="numeric":
+                            self.assertEqual(set(goal),{"center_m","delta_yaw_rad" if task=="pose" else "half_width_m"})
+                        else:
+                            self.assertEqual(set(goal),{"camera","rgb"})
+                            self.assertEqual(goal["rgb"]["shape"],[160,160,3])
+                        goals.append(goal)
+                        c.call("end_attempt",reason="stopped")
+                    self.assertNotEqual(*goals)

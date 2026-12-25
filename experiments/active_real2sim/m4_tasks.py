@@ -43,6 +43,12 @@ class TaskSession(Lifecycle):
         # Even a drop/timeout cannot reveal a task before a snapshot receipt.
         self.phase = "snapshot_pending"
 
+    def task_brief(self):
+        return brief(self.task)
+
+    def start_xy(self, index, trial):
+        return initial_xy(self.seed, index, trial)
+
     def reveal(self, request):
         if (set(request) != {"op", "snapshot_sha256"}
                 or not isinstance(request["snapshot_sha256"], str)
@@ -52,7 +58,7 @@ class TaskSession(Lifecycle):
             self.event("end_exploration", reason="stopped")
         self.event("snapshot", sha256=request["snapshot_sha256"])
         self.phase = "development"
-        reply = dict(phase=self.phase, task=self.task, brief=brief(self.task))
+        reply = dict(phase=self.phase, task=self.task, brief=self.task_brief())
         self.event("task_reveal", reply=reply)
         return reply
 
@@ -79,7 +85,7 @@ class TaskSession(Lifecycle):
         self.index = index
         self.counts[index] += 1
         self.attempt += 1
-        xy = initial_xy(self.seed, index, self.counts[index])
+        xy = self.start_xy(index, self.counts[index])
         start = perf_counter()
         self.reset(xy, self.task, self.goals[index])
         self.event("reset", xy_m=xy.tolist(), goal=self.goals[index], wall_s=perf_counter()-start)
