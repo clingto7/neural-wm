@@ -73,6 +73,11 @@ class Loop(unittest.TestCase):
             self.skipTest("set M51_LOOP_RUN to a new station output path")
         from m51_loop import check
         result = check(os.environ["M51_LOOP_RUN"], [0, 100, 200, 500], "smoke")
+        from pathlib import Path
+        import json
+        root = Path(os.environ["M51_LOOP_RUN"])
+        self.assertEqual(json.loads((root/"isolation.json").read_text()),
+                         ["station.audit", "budgets.json", "network", "parent"])
         self.assertEqual(result["frame"], 300)
         self.assertEqual(result["reason"], "stop")
         self.assertEqual(result["task"]["phase"], "development")
@@ -262,5 +267,87 @@ class ReceiptReuse(unittest.TestCase):
                                    ("300", dict(valid, sha256="b"*64))]:
                 snapshots = {"200": valid, budget: forged, "400": valid}
                 (Path(tmp)/"result.json").write_text(json.dumps(dict(snapshots=snapshots, final=valid)))
+                (Path(tmp)/"budgets.json").write_text(json.dumps(list(map(int, snapshots))))
+                (Path(tmp)/"receipts.json").write_bytes((Path(tmp)/"result.json").read_bytes())
                 with self.subTest(budget=budget), self.assertRaises(ValueError):
                     verify(Path(tmp))
+
+    def test_sensor_times_bounded_by_reply_even_with_later_budget(self):
+        import json
+        from pathlib import Path
+        import tempfile
+        from unittest.mock import patch
+        from m51_loop import verify
+
+        receipt = dict(path="prefix-1", frame=100, through=100, sha256="a"*64)
+        index = dict(snapshots={"500": receipt}, final=receipt)
+        with tempfile.TemporaryDirectory() as tmp, patch("m51_freeze.load") as load:
+            root = Path(tmp)
+            (root/"budgets.json").write_text("[500]")
+            for name in ("result", "receipts"):
+                (root/f"{name}.json").write_text(json.dumps(index))
+            load.return_value.notes = receipt
+            for channel in ("top", "wrist", "encoder"):
+                with self.subTest(channel=channel):
+                    sample = dict(time_s=.10000000000000007)
+                    reply = {"frame": 100, channel: sample}
+                    load.return_value.history = [dict(reply=reply)]
+                    verify(root)
+                    sample["time_s"] = .2
+                    with self.assertRaisesRegex(ValueError, "future"):
+                        verify(root)
+
+    def test_external_index_rejects_missing_or_substituted_middle(self):
+        import json
+        from pathlib import Path
+        import tempfile
+        from unittest.mock import patch
+        from m51_loop import verify
+
+        a = dict(path="prefix-0", frame=0, through=0, sha256="a"*64)
+        b = dict(path="prefix-1", frame=100, through=100, sha256="b"*64)
+        with tempfile.TemporaryDirectory() as tmp, patch("m51_freeze.load") as load:
+            root = Path(tmp)
+            load.side_effect = lambda path, sha: type("Bundle", (list,), dict(
+                notes=a if sha == a["sha256"] else b, history=[]))()
+            index = dict(snapshots={"0": a, "100": b, "500": b}, final=b)
+            (root/"receipts.json").write_text(json.dumps(index))
+            (root/"budgets.json").write_text("[0,100,500]")
+            for middle in ({}, {"100": a}):
+                forged = dict(index, snapshots={"0": a, **middle, "500": b})
+                (root/"result.json").write_text(json.dumps(forged))
+                with self.subTest(middle=middle), self.assertRaises(ValueError):
+                    verify(root)
+            del index["snapshots"]["100"]
+            for name in ("result", "receipts"):
+                (root/f"{name}.json").write_text(json.dumps(index))
+            with self.assertRaises(ValueError):
+                verify(root)
+
+    def test_substitution_before_bind_cannot_rewrite_online_index(self):
+        import json
+        import tempfile
+        from pathlib import Path
+        from m51_loop import bind, register_prefix
+        from m4_world import digest
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            budgets = [0, 100, 200]
+            (root/"budgets.json").write_text(json.dumps(budgets))
+            index = {}
+            for i, t in enumerate(budgets):
+                path = root/"public"/f"prefix-{i}"
+                path.mkdir(parents=True)
+                file = path/"freeze.json"
+                file.write_text(str(t))
+                receipt = dict(path=path.name, frame=t, through=t, sha256=digest(file))
+                register_prefix(index, budgets, receipt, t, t)
+            with self.assertRaises(ValueError):
+                register_prefix(index, budgets, receipt, 300, 300)
+            result = root/"public/result.json"
+            result.write_text(json.dumps(dict(snapshots=dict(index, **{"100": index["0"]}), final=receipt)))
+            with self.assertRaisesRegex(ValueError, "online"):
+                bind(root, index)
+            result.write_text(json.dumps(dict(snapshots=index, final=receipt)))
+            self.assertEqual(bind(root, index)["snapshots"], index)

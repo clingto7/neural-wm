@@ -244,7 +244,7 @@ def append(session, request):
             time.sleep(.05)
 
 
-def run(client, root, budgets, decide):
+def run(client, root, budgets, decide, *, reveal=True, publish=None):
     import m51_agent
     import m51_scene
     from m51_freeze import freeze
@@ -273,11 +273,16 @@ def run(client, root, budgets, decide):
             programs.extend(Path(__file__).with_name(f"m51_{name}.py") for name in
                             ("agent", "collaborate", "search", "disagreement", "diagnostics", "safety"))
         sha = freeze(path, state["worlds"], s.history, notes, programs=programs)
-        return dict(path=path.name, sha256=sha, frame=s.frame, through=s.through)
+        receipt = dict(path=path.name, sha256=sha, frame=s.frame, through=s.through)
+        if publish is not None and not s.disconnected:
+            publish(receipt)
+        return receipt
 
     result = explore(session, budgets, lambda s: decide(s, state), seal)
     result.update(frame=session.frame, notes=notes)
     write(root/"result.json", result)
+    if not reveal:
+        return result
     if result["reason"] != "disconnect":
         try:
             result["task"] = client.call("end_exploration", snapshot_sha256=result["final"]["sha256"])
@@ -290,7 +295,13 @@ def run(client, root, budgets, decide):
 def verify(root):
     from m51_freeze import load
     result = json.loads((root/"result.json").read_text())
-    latest = max(result["snapshots"], key=int)
+    external = json.loads((root/"receipts.json").read_text())
+    if any(result[key] != external[key] for key in ("snapshots", "final")):
+        raise ValueError("external freeze receipts mismatch")
+    budgets = json.loads((root/"budgets.json").read_text())
+    if set(result["snapshots"]) != set(map(str, budgets)):
+        raise ValueError("incomplete budgets")
+    latest = str(max(budgets))
     if result["snapshots"][latest] != result["final"]:
         raise ValueError("final snapshot mismatch")
     seen = set()
@@ -304,6 +315,11 @@ def verify(root):
             reply = event["reply"]
             if max(reply.get("frame", 0), reply.get("through", 0)) > int(budget):
                 raise ValueError("future observation")
+            for channel in ("top", "wrist", "encoder"):
+                if channel in reply:
+                    stamp = reply[channel]["time_s"]
+                    if not 0 <= stamp <= reply["frame"]/1000 + 1e-9:
+                        raise ValueError(f"invalid or future {channel} observation")
         if receipt["path"] in seen:
             continue
         seen.add(receipt["path"])
@@ -338,7 +354,7 @@ def terminal(session, state):
             if digest(comparable(prompt)) != os.environ["M51_REVIEW_SHA256"]:
                 raise ValueError("reviewed scene or shortlist mismatch")
             return json.loads((examples/"decision.json").read_text())
-        print(json.dumps(prompt), flush=True)
+        print(json.dumps(dict(op="review", prompt=prompt)), flush=True)
         try:
             decision = json.loads(input())
             if not isinstance(decision, dict) or not decision.get("action"):
@@ -352,12 +368,168 @@ def terminal(session, state):
     return collaborate(session, state, hypothesis, review)
 
 
-def check(directory, budgets, mode):
+def isolate():
+    """Trusted bootstrap. Initialize native graphics before locking down method imports."""
+    import ctypes
+    import socket
+    import mujoco
+    import numpy
+    import shapely
+
+    work = Path.cwd()
+    source = Path(__file__).resolve().parent
+    # Native context creation needs WindowServer. Keep one context alive for previews.
+    context = mujoco.GLContext(640, 480)
+    context.make_current()
+    model = mujoco.MjModel.from_xml_string("<mujoco><worldbody><geom size='0.1'/></worldbody></mujoco>")
+    with mujoco.Renderer(model) as renderer:
+        renderer.update_scene(mujoco.MjData(model))
+        renderer.render()
+        renderer.enable_depth_rendering()
+        renderer.render()
+    modules = ("m51_loop m51_agent m51_dev m4_sandbox m51_collaborate m51_search "
+               "m51_disagreement m51_diagnostics m51_safety m51_attributes m51_params "
+               "m51_fusion m51_freeze m51_scene m51_table m32 m4_world panda protocol "
+               "target_client m22_sensors m22_server m23_trajectory m5_control m21_server")
+    files = [source/(name+".py") for name in modules.split()]
+    files.extend(source/"m51_examples/collaborate"/name for name in
+                 ("decision.json", "hypothesis.json"))
+    files.append(Path(os.environ["M4_PANDA"]))
+    runtime = [Path(os.__file__).resolve().parent, Path("/System/Library"), Path("/usr/lib")]
+    runtime.append(Path(os.environ["M4_PANDA"]).parent/"mesh")
+    runtime.extend(Path(m.__file__).resolve().parent for m in (numpy, mujoco, shapely))
+    profile = ['(version 1)', '(deny default)', '(allow sysctl-read)',
+               f'(allow file-read* file-write* (subpath {json.dumps(str(work))}))',
+               f'(allow file-read-metadata (literal {json.dumps(str(source))}))']
+    for kind, paths in (("literal", files), ("subpath", runtime)):
+        for path in paths:
+            profile.append(f'(allow file-read* ({kind} {json.dumps(str(path.resolve()))}))')
+    lib = ctypes.CDLL("/usr/lib/libsandbox.dylib")
+    err = ctypes.c_char_p()
+    if lib.sandbox_init("\n".join(profile).encode(), 0, ctypes.byref(err)):
+        raise RuntimeError("sandbox unavailable")
+    denied = []
+    for name in ("station.audit", "budgets.json", "network", "parent"):
+        try:
+            if name == "network":
+                with socket.socket() as sock:
+                    sock.bind(("127.0.0.1", 0))
+            elif name == "parent":
+                os.kill(os.getppid(), 0)
+            else:
+                (work.parent/name).read_bytes()
+        except PermissionError:
+            denied.append(name)
+        else:
+            raise RuntimeError("isolation failed: "+name)
+    print(json.dumps(dict(isolation=denied)), flush=True)
+    return context
+
+
+def worker(mode, budgets):
+    context = isolate()
     from target_client import TargetClient
+    client = TargetClient(sys.stdin, sys.stdout)
+    run(client, Path.cwd(), budgets, {"smoke": smoke, "terminal": terminal}[mode], reveal=False,
+        publish=lambda receipt: client.call("prefix", receipt=receipt))
+    context.free()
+
+
+def evaluate(root, budgets, mode, station):
+    from target_client import TargetClient
+    work = root/"public"
+    work.mkdir()
+    env = {k: os.environ[k] for k in ("M4_PANDA", "PYTHONPATH", "M51_REVIEW_SHA256")
+           if k in os.environ}
+    env.update(HOME=str(work), TMPDIR=str(work))
+    command = [sys.executable, "-B", str(Path(__file__).resolve()), "_worker", mode,
+               *map(str, budgets)]
+    client = TargetClient(station.stdout, station.stdin)
+    online = {}
+    frame = through = 0
+    with subprocess.Popen(command, cwd=work, env=env, stdin=-1, stdout=-1, text=True) as proc:
+        try:
+            proof = json.loads(proc.stdout.readline())
+            write(root/"isolation.json", proof["isolation"])
+            for line in proc.stdout:
+                request = json.loads(line)
+                op = request.get("op")
+                if op == "prefix":
+                    register_prefix(online, budgets, request["receipt"], frame, through)
+                    answer = "{}"
+                elif op == "review":
+                    print(json.dumps(request["prompt"]), flush=True)
+                    answer = sys.stdin.readline() or '{"action":"stop","reason":"reviewer exited"}'
+                elif op in ("capabilities", "trajectory", "sense"):
+                    try:
+                        reply = client.call(**request)
+                        frame = reply.get("frame", frame)
+                        if op == "trajectory" and reply.get("ok"):
+                            through = reply["through"]
+                        answer = json.dumps(reply)
+                    except EOFError:
+                        proc.stdin.close()
+                        break
+                else:
+                    raise ValueError("invalid exploration request")
+                print(answer.rstrip("\n"), file=proc.stdin, flush=True)
+        finally:
+            proc.stdin.close()
+            proc.stdout.close()
+    if proc.returncode:
+        raise RuntimeError("method failed")
+    result = bind(root, online)
+    for path in work.iterdir():
+        if path.name == "result.json" or path.name.startswith("prefix-"):
+            path.rename(root/path.name)
+    if result["reason"] != "disconnect":
+        try:
+            result["task"] = client.call("end_exploration", snapshot_sha256=result["final"]["sha256"])
+        except (BrokenPipeError, EOFError):
+            result["task"] = None
+        write(root/"result.json", result)
+    return result
+
+
+def register_prefix(index, budgets, receipt, frame, through):
+    """Assign each publication by the evaluator's observed station clock."""
+    if (receipt["frame"], receipt["through"]) != (frame, through):
+        raise ValueError("online clock mismatch")
+    for limit in budgets:
+        if max(frame, through) <= limit:
+            index[str(limit)] = receipt
+
+
+def bind(root, online):
+    from m4_world import digest as checksum
+    work = root/"public"
+    if any(p.is_symlink() for p in work.rglob("*")):
+        raise ValueError("unexpected symlink")
+    result = json.loads((work/"result.json").read_text())
+    budgets = json.loads((root/"budgets.json").read_text())
+    if set(result["snapshots"]) != set(map(str, budgets)):
+        raise ValueError("incomplete budgets")
+    if result["snapshots"] != online:
+        raise ValueError("online receipts mismatch")
+    final = online[str(max(budgets))]
+    if final != result["final"]:
+        raise ValueError("missing final freeze")
+    for receipt in result["snapshots"].values():
+        path = receipt["path"]
+        if not path.startswith("prefix-") or not path[7:].isdigit():
+            raise ValueError("invalid prefix")
+        if checksum(work/path/"freeze.json") != receipt["sha256"]:
+            raise ValueError("freeze digest mismatch")
+    write(root/"receipts.json", dict(snapshots=result["snapshots"], final=final))
+    return result
+
+
+def check(directory, budgets, mode):
     root = Path(directory).resolve()
-    if not budgets or min(budgets) < 0 or max(budgets) <= 0:
+    if not budgets or len(set(budgets)) != len(budgets) or min(budgets) < 0 or max(budgets) <= 0:
         raise ValueError("use nonnegative frame budgets with a positive maximum")
     root.mkdir()
+    write(root/"budgets.json", budgets)
     script = Path(__file__).resolve()
     command = [sys.executable, "-B", str(script.with_name("m5_station.py")),
                "--version", "m5.1", "--profile", "B", "--split", "dev", "--seed", "24",
@@ -366,10 +538,7 @@ def check(directory, budgets, mode):
     with (root/"station.log").open("x") as log, subprocess.Popen(
             command, cwd=root, stdin=-1, stdout=-1, text=True, stderr=log) as proc:
         try:
-            from contextlib import chdir
-            with chdir(root):
-                callback = {"smoke": smoke, "terminal": terminal}[mode]
-                result = run(TargetClient(proc.stdout, proc.stdin), root, budgets, callback)
+            result = evaluate(root, budgets, mode, proc)
         finally:
             proc.stdin.close()
             proc.stdout.read()
@@ -389,7 +558,9 @@ def check(directory, budgets, mode):
 
 if __name__ == "__main__":
     mode, directory, *frames = sys.argv[1:]
-    if mode == "verify":
+    if mode == "_worker":
+        worker(directory, list(map(int, frames)))
+    elif mode == "verify":
         verify(Path(directory))
     else:
         check(directory, list(map(int, frames)), mode)

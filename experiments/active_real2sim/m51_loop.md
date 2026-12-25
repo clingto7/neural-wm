@@ -38,4 +38,18 @@ printf '%s\n' '{"action":"continue","reason":"replay 5600"}' '{"action":"continu
 M51_LOOP_REPLAY="$TMPDIR/replay" "$P" -B -m unittest test_m51_loop.Loop.test_reviewed_continuous_replay
 ~~~
 
-真实 smoke 在 500 帧预算下于 300 帧早停，300 帧上限时工位因 timeout 结束，末次公开观测 200 帧。掉落与安全联锁为协议注入测试，未在目标工位刻意制造事故。渲染器报告 ARB_clip_control 不可用，深度精度受限。CLI 为本地开发验收，评测和回调同进程，无恶意代码隔离。生产盲测需另行限制文件权限，保管独立回执。
+真实 smoke 在 500 帧预算下于 300 帧早停，300 帧上限时工位因 timeout 结束，末次公开观测 200 帧。掉落与安全联锁为协议注入测试，未在目标工位刻意制造事故。渲染器报告 ARB_clip_control 不可用，深度精度受限。
+## 隔离与复核
+
+上述 smoke、terminal 均须 macOS 原生沙箱及图形会话。评测端在启动前写 budgets.json，另起工位与研发进程。研发端先用空场景预热 Metal，再采用 #79/P0 的 sandbox_init 默认拒绝策略，只读公开模块、示例、Panda 和运行库，仅可写 public。isolation.json 记录同一进程实测无法读取 station.audit、budgets.json，无法绑定网络或探测父进程。隔离失败即退出。评测端只转发公开探索请求和终端提示，研发进程退出后按预算逐档核对 #83 清单摘要，独立保存 receipts.json，然后用末档摘要请求揭示。直接调用 run 仍是进程内开发接口。
+
+评测端保管 budgets.json、receipts.json，复核时两者均必需。旧输出缺少独立清单，不能事后用 result.json 补造。verify 对比完整档位和冻结回执，逐份加载，逐回包检查 top、wrist、encoder 时间不超过 frame × 0.001 s，容许 1 ns 浮点误差。此机制信任评测端和本地固定程序，未提供对评测目录整体被改写的认证。
+
+~~~sh
+"$P" -B m51_loop.py terminal "$TMPDIR/short" 0 5200 5600 6000 </dev/null >"$TMPDIR/short.log" 2>&1
+"$P" -B m51_loop.py verify "$TMPDIR/short" >"$TMPDIR/verify.log" 2>&1
+~~~
+
+本轮隔离复核沿用上文环境和审查摘要，5600 帧 EOF 脚本早停，接触 1163 帧，6000 档复用末包。未调用在线 Agent。
+
+评测进程还在每次封存时接收回执，用自己转发的工位回包维护 frame 和 through，据此更新未跨过的预算档。研发进程退出后逐档比对最终索引与在线记录，不允许在写入 receipts.json 前将中间档替换成较早的合法包。连接丢失且无法提交末次回执时拒绝验收。
