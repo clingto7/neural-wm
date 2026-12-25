@@ -10,6 +10,7 @@ export TMPDIR="$R"
 cat "$R/score.log"
 E=$PWD
 ln -s "$E/m5_station.py" "$R/m5_station.py"
+ln -s "$E/m51_scene.py" "$R/m51_scene.py"
 (cd "$R" && PYTHONPATH="$E:$PYTHONPATH" "$P" -B -m unittest test_m51_fusion test_m51_scene test_m51_views test_m51_table test_m5_geometry test_m5_station) >"$R/tests.log" 2>&1
 ~~~
 
