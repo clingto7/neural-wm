@@ -78,3 +78,15 @@ class Search(unittest.TestCase):
         actions.append(dict(op="trajectory", level="L0", points=[dict(frame=5700, target=[0]*7)]))
         row, _ = search.preview({}, {"frame": 0}, actions, None, deadline=6000)
         self.assertIn("contact", row["failure"])
+
+
+class Comparison(unittest.TestCase):
+    def test_one_success_cannot_mask_failed_arms(self):
+        from unittest.mock import patch
+        import m51_search_check as check
+        with patch.object(check, "run", side_effect=[False, False, True, False]) as run:
+            with self.assertRaises(SystemExit):
+                check.compare(None, [])
+            self.assertEqual(run.call_count, 4)
+        with patch.object(check, "run", return_value=True):
+            check.compare(None, ["fixed"])
