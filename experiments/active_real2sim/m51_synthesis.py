@@ -1,6 +1,7 @@
 """CPU-only synthesis of pinned public development runs."""
 import argparse
 import hashlib
+import math
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -93,8 +94,15 @@ def optimizer_digest(data):
     """Pin scientific inputs and outputs independently of measured runtime costs."""
     def stable(value):
         if isinstance(value, dict):
-            return {k: stable(v) for k, v in value.items()
-                    if k not in ("seconds", "shared_forward_seconds", "peak_rss")}
+            normalized = {}
+            for key, item in value.items():
+                if key in ("seconds", "shared_forward_seconds", "peak_rss"):
+                    if type(item) not in (int, float) or not math.isfinite(item) or item < 0:
+                        raise ValueError(f"invalid measurement: {key}")
+                    normalized[key] = 0
+                else:
+                    normalized[key] = stable(item)
+            return normalized
         if isinstance(value, list):
             return [stable(v) for v in value]
         return value
@@ -103,7 +111,7 @@ def optimizer_digest(data):
     return hashlib.sha256(raw).hexdigest()
 
 
-OPTIMIZER_PINS = {'frozen.json': 'bb54d1bfb4508ca126d0e9036f749c5cb0a9a04ed37b261e79090fcc4121035b', 'dev.json': 'c5d1a74c9e33912b8ccd327080512a233defb2644d83ac8cf35b7358b2a751b8'}
+OPTIMIZER_PINS = {'frozen.json': '669b88c6d8c1ebaa19ca505a2505febc89c32c7939f15e547c5d18a583fada0d', 'dev.json': 'e33ec9a70fe202415d4e6ca09c79e578c63470b5962f03bf81a963a340097217'}
 
 
 def diagnostics(root, replay=None):

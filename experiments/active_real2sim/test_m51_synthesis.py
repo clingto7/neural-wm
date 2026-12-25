@@ -108,3 +108,10 @@ class OptimizerReplay(unittest.TestCase):
         self.assertEqual(old, syn.optimizer_digest(data))
         run["trace"][0]["loss"] = .002
         self.assertNotEqual(old, syn.optimizer_digest(data))
+
+    def test_resource_keys_are_bound_and_must_be_measurements(self):
+        pin = syn.optimizer_digest(dict(seconds=0, peak_rss=42))
+        self.assertNotEqual(pin, syn.optimizer_digest(dict(seconds=0)))
+        for bad in (None, True, -1, "no measurement", float("inf"), float("nan")):
+            with self.subTest(value=bad), self.assertRaises(ValueError):
+                syn.optimizer_digest(dict(runs=[dict(seconds=bad)]))

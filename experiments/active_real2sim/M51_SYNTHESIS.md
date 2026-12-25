@@ -46,4 +46,4 @@ shasum -a 256 summary/summary.json
 
 本次 summary.json SHA-256 为 5d528551875e097491c11f1d6c7c730057d7d49dc659812827ad51c92ac528c7。回归中未设 M51_PROB_DATA，跳过 #76 重新生成序列，仅复核固定结果。
 
-复验补充：预算评分先通过 #90 的工位审计、工具记录与摘要检查，再按核验后的摘要载入估计。缺审计或校验失败的行不参与对照。原始 #73 结果仍按字节核验。独立复跑时可在汇总命令追加 `--optim-replay "$NEW_OPT_RUN"`，目录须包含 frozen.json 和 dev.json。仅剔除 seconds、shared_forward_seconds、peak_rss 后核对数值与输入的规范化摘要，并在 diagnostics.replay_sha256 保存新文件的原始摘要。任何其他字段变化均不视为同一次数值复现。
+复验补充：预算评分先通过 #90 的工位审计、工具记录与摘要检查，再按核验后的摘要载入估计。缺审计或校验失败的行不参与对照。原始 #73 结果仍按字节核验。独立复跑时可在汇总命令追加 `--optim-replay "$NEW_OPT_RUN"`，目录须包含 frozen.json 和 dev.json。保留 seconds、shared_forward_seconds、peak_rss 键，验证为有限非负数并归零后核对数值与输入的规范化摘要，并在 diagnostics.replay_sha256 保存新文件的原始摘要。任何其他字段变化均不视为同一次数值复现。
