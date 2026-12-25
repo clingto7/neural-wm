@@ -87,7 +87,7 @@ def export(state, panda, out):
     if state["best"] is None:
         raise ValueError("unranked prior")
     root = Path(out)
-    root.mkdir()
+    root.mkdir(parents=True)
     for name in ["best", *state["members"]]:
         saved = reset(state, None if name == "best" else name)
         m51_attributes.export_snapshot(saved, panda, root/name)
