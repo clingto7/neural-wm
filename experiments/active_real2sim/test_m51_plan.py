@@ -70,3 +70,18 @@ class Plan(unittest.TestCase):
         self.assertEqual(report["property_to_preview"], "concordant")
         self.assertEqual(report["preview_to_regret"], "discordant")
         self.assertEqual(report["post"]["contact_ms"], 1000)
+
+    def test_inventory_requires_distinct_eligible_unseen_objects_in_each_family(self):
+        def item(i):
+            return dict(kind="mesh" if i < 50 else "procedural", identity=str(i),
+                        geometry=f"{i:064x}", eligible=True, unseen=True)
+        inventory = list(map(item, range(100)))
+        self.assertTrue(plan.readiness(inventory, [])["ready"])
+        inventory[0]["eligible"] = False
+        inventory[1]["unseen"] = False
+        inventory[52]["geometry"] = inventory[51]["geometry"]
+        inventory[53]["identity"] = inventory[54]["identity"]
+        inventory.extend([dict(item(3), seed=i) for i in range(100)])
+        result = plan.readiness(inventory, [item(2)])
+        self.assertFalse(result["ready"])
+        self.assertEqual(result["missing"], dict(mesh=3, procedural=2))

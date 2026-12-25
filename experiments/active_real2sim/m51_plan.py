@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 
 import mujoco
@@ -25,9 +26,35 @@ def protocol(panda):
                 sources={p.name: digest(p.read_bytes()) for p in sorted(here.glob("m*.py"))})
 
 
+def readiness(inventory, public):
+    """Count trusted evaluator attestations only. Never count seeds or repetitions."""
+    counts = dict(mesh=0, procedural=0)
+    identities, geometries = set(), set()
+    for row in [*public, *inventory]:
+        identity, geometry = row["identity"], row["geometry"]
+        if not isinstance(identity, str) or not identity.strip() or not re.fullmatch(
+                "[0-9a-f]{64}", geometry):
+            raise ValueError("invalid inventory")
+    for row in public + [r for r in inventory if r.get("unseen") is not True]:
+        identities.add(row["identity"].strip())
+        geometries.add(row["geometry"])
+    for row in inventory:
+        identity, geometry = row["identity"].strip(), row["geometry"]
+        if (row.get("eligible") is not True or identity in identities
+                or geometry in geometries):
+            continue
+        identities.add(identity)
+        geometries.add(geometry)
+        counts[row["kind"]] += 1
+    missing = {kind: max(0, 50 - n) for kind, n in counts.items()}
+    return dict(counts=counts, missing=missing, ready=not any(missing.values()))
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
+    check = modes.add_parser("check")
+    check.add_argument("manifest", type=Path)
     for name in ("lock", "dry"):
         cmd = modes.add_parser(name)
         cmd.add_argument("path", type=Path)
@@ -36,6 +63,12 @@ def main(argv=None):
             cmd.add_argument("pin")
             cmd.add_argument("out", type=Path)
     args = parser.parse_args(argv)
+    if args.mode == "check":
+        manifest = json.loads(args.manifest.read_bytes())
+        result = readiness(manifest["inventory"], manifest["public"])
+        if not result["ready"]:
+            raise SystemExit(json.dumps(result))
+        return json.dumps(result)
     spec = protocol(args.panda)
     blob = json.dumps(spec, sort_keys=True).encode()
     if args.mode == "lock":
