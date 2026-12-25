@@ -83,7 +83,8 @@ def predict(bundle, actions):
     predictions = []
     for index in range(len(bundle)):
         world = bundle.world(index, budget_s=6.)
-        boxes = np.asarray(world.saved["world"]["boxes_m"])
+        geometry = world.saved["world"]
+        boxes = np.asarray(geometry.get("display_m", geometry["boxes_m"]))
         lo, hi = boxes[:, :3], boxes[:, 3:]
         height = hi[0, 2]
         if not (np.all(lo[:, 2] == 0) and np.all(hi[:, 2] == height)):

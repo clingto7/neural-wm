@@ -29,6 +29,24 @@ class Ranking(unittest.TestCase):
         self.assertTrue(tied["hit"])
         self.assertIsNone(tied["spearman"])
 
+    def test_rank_visible_footprint_independent_of_contact_extent(self):
+        from types import SimpleNamespace
+        import numpy as np
+
+        geometry = dict(boxes_m=[[-.25, -.25, 0, .25, .25, .03]],
+                        display_m=[[-.02, -.02, 0, .02, .02, .03]])
+        pose = np.array([*ranking.GOAL[:2], 0, 1, 0, 0, 0], dtype=float)
+        class Bundle:
+            def __len__(self):
+                return 1
+
+            def world(self, index, budget_s):
+                return SimpleNamespace(saved={"world": geometry}, reset=lambda: None,
+                                       data=SimpleNamespace(qpos=np.r_[np.zeros(7), pose]))
+
+        result, = ranking.predict(Bundle(), [[]])
+        self.assertAlmostEqual(result["region"][0], 1)
+
     def test_paired_public_fixture(self):
         import os
         from pathlib import Path
