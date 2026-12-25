@@ -52,8 +52,15 @@ class BulletPlant(PandaPlant):
                             radius=tip.size[0],height=2*tip.size[1])
         self.tool = self.call(p.createMultiBody,0,capsule)
         self.call(p.changeDynamics,self.tool,-1,lateralFriction=.35)
-        pieces = [m.geom(k) for k in ('bar','stem')]
-        shape = self.call(p.createCollisionShapeArray,shapeTypes=[p.GEOM_BOX]*2,
+        # Legacy fixtures include an invisible ballast. Only collision boxes
+        # attached to the free body belong in the compound shape.
+        pieces = [m.geom(i) for i in range(m.ngeom)
+                  if m.geom_bodyid[i] == m.body("object").id
+                  and m.geom_type[i] == mj.mjtGeom.mjGEOM_BOX
+                  and m.geom(i).name != "weight"]
+        if not pieces or any(not np.allclose(g.quat, [1,0,0,0]) for g in pieces):
+            raise ValueError("need body-axis collision boxes")
+        shape = self.call(p.createCollisionShapeArray,shapeTypes=[p.GEOM_BOX]*len(pieces),
                           halfExtents=[g.size.tolist() for g in pieces],
                           collisionFramePositions=[g.pos.tolist() for g in pieces])
         b = m.body('object')
