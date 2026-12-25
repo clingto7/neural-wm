@@ -6,6 +6,13 @@ import m51_evaluate as ev
 
 
 class Evaluation(unittest.TestCase):
+    def test_display_is_independent_of_collision(self):
+        import m51_visual
+        world = dict(boxes_m=[[0, 0, 0, .1, .1, .01]], rgb=[0, 0, 0],
+                     display_m=[[0, 0, 0, .05, .1, .02]])
+        self.assertAlmostEqual(ev._shape(dict(world=world)).area, .005)
+        self.assertEqual({v[2] for v in m51_visual.build(world)["local"]}, {.02})
+
     def test_paired_planar_errors(self):
         shape = box(-.01, -.01, .01, .01)
         actual = [[0, 0, 0], [0, 0, 0]]

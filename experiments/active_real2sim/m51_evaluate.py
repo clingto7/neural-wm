@@ -82,8 +82,9 @@ def bind(path, pin, split, panda):
 
 
 def _shape(saved):
+    world = saved["world"]
     return sh.union_all([sh.box(x, y, u, v)
-                         for x, y, _, u, v, _ in saved["world"]["boxes_m"]])
+                         for x, y, _, u, v, _ in world.get("display_m", world["boxes_m"])])
 
 
 def _register(saved, obs, panda):
