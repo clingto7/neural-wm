@@ -34,7 +34,7 @@ def setup(saved, video, path, starts, *, observation_world=None, yaw=0., carry=F
     if carry:
         if len(streams) != 2 or WINDOWS[0][1] != WINDOWS[1][0]:
             raise ValueError("carry requires two adjacent windows")
-        streams[0] = (*streams[0][:2], np.concatenate([s[2] for s in paths]).reshape(2, 3, 7), streams[0][3])
+        streams[0] = (*streams[0][:2], np.concatenate([s[2] for s in streams]), streams[0][3])
     paths = streams[:1] if carry else streams
 
     def simulate(s, theta, xyz, twist, commands):
