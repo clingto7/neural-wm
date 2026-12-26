@@ -15,7 +15,7 @@ import m51_views
 from target_client import TargetClient
 
 
-def capture(directory, *, keep_video=False):
+def capture(directory, *, keep_video=False, commands=None):
     root = Path(directory).resolve()
     root.mkdir()
     panda = os.environ["M4_PANDA"]
@@ -30,11 +30,13 @@ def capture(directory, *, keep_video=False):
                 raise ValueError("wrong station")
             rows = [client.call("sense")]
             saved = m51_scene.estimate(rows[0], panda)
-            actions = m51_scene.probe(saved)
+            actions = m51_scene.probe(saved) if commands is None else commands
+            receipts = []
             for action in actions:
                 reply = client.call(**action)
                 if not reply.get("ok"):
                     raise ValueError(reply)
+                receipts.append(dict(before=rows[-1]["frame"], request=action, reply=reply))
                 deadline = time.monotonic()+10
                 while rows[-1]["frame"] < action["points"][-1]["frame"]:
                     time.sleep(.009)
@@ -68,7 +70,7 @@ def capture(directory, *, keep_video=False):
         matrix[:3, :3] = rot.reshape(3, 3)
         matrix[:3, 3] = pose[:3]
         errors.append(np.max(np.abs(matrix-enc.pop("world_T_tcp"))))
-    result = dict(longest_ms=longest, saved=saved, actions=actions, aligned=aligned, fk_max_abs=max(errors),
+    result = dict(receipts=receipts, longest_ms=longest, saved=saved, actions=actions, aligned=aligned, fk_max_abs=max(errors),
                   rows=[dict(frame=r["frame"], encoder=r["encoder"]) for r in rows])
     (root/"public.json").write_text(json.dumps(result, allow_nan=False))
     return result
