@@ -75,6 +75,10 @@ def motion(rows, panda_path, *, max_gap_ms=200):
 
 
 def model(saved, *, full=False):
+    return mj.MjModel.from_xml_string(model_source(saved, full=full))
+
+
+def model_source(saved, *, full=False):
     """Native reference or bounded collision proxy. Keep original estimated inertia."""
     import xml.etree.ElementTree as ET
     import m32
@@ -114,7 +118,7 @@ def model(saved, *, full=False):
     del tool.attrib["mocap"]
     ET.SubElement(tool, "freejoint")
     tool.find("geom").set("mass", "10")
-    return mj.MjModel.from_xml_string(ET.tostring(root, encoding="unicode"))
+    return ET.tostring(root, encoding="unicode")
 
 
 def _inside(xp, poses, limits):

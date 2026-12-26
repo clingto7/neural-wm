@@ -64,7 +64,8 @@ def register(world, reference, top):
     other = max(q for q, p in coarse if np.cos(p[2]-pose[2]) < np.cos(np.deg2rad(20)))
     if best < .70 or best-other < .05:
         raise ValueError("ambiguous registration")
-    return pose, dict(score=best, margin=best-other, pixels=count)
+    # Pin only meaningful FFT precision across CPU libraries. Never round state or observations.
+    return pose, dict(score=round(best, 12), margin=round(best-other, 12), pixels=count)
 
 
 @dataclass(frozen=True)
