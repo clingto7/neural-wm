@@ -42,7 +42,8 @@ def material(sim, theta):
     quat = quat_mul(q, dq/j.linalg.norm(dq))
     table = (sim.pair_geom1 == 0) | (sim.pair_geom2 == 0)
     mu = j.where(table, theta[10], theta[12])
-    log_e = j.log(j.where(table, theta[11], theta[13]))
+    e = j.where(table, theta[11], theta[13])
+    log_e = j.log(j.maximum(e, 1e-30))
     return sim.replace(
         body_mass=sim.body_mass.at[1].set(mass),
         body_subtreemass=sim.body_subtreemass.at[:2].add(mass-sim.body_mass[1]),
@@ -51,7 +52,7 @@ def material(sim, theta):
         body_inertia=sim.body_inertia.at[1].set(eig),
         body_iquat=sim.body_iquat.at[1].set(quat),
         pair_friction=sim.pair_friction.at[:, :2].set(mu[:, None]),
-        pair_solref=sim.pair_solref.at[:, 1].set(100*log_e/j.hypot(j.pi, log_e)))
+        pair_solref=sim.pair_solref.at[:, 1].set(j.where(e == 0, -100., 100*log_e/j.hypot(j.pi, log_e))))
 
 
 def validate(saved, sim, theta):

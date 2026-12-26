@@ -19,9 +19,9 @@ from p17_window_check import load
 WINDOWS = ((1500, 2800), (2800, 3100))
 
 
-def setup(saved, video, path, starts):
+def setup(saved, video, path, starts, *, observation_world=None, yaw=0., carry=False):
     sim, forward = build(checked_model(saved))
-    world = saved["world"]
+    world = observation_world or saved["world"]
     streams = []
     for start, (t, end) in zip(starts, WINDOWS, strict=True):
         if start.tick != t:
@@ -31,9 +31,20 @@ def setup(saved, video, path, starts):
         streams.append((j.asarray(start.xyz_wxyz), j.asarray(start.twist), u,
                         loss_function(world, video[0]["top"], rows)))
 
+    if carry:
+        if len(streams) != 2 or WINDOWS[0][1] != WINDOWS[1][0]:
+            raise ValueError("carry requires two adjacent windows")
+        streams[0] = (*streams[0][:2], np.concatenate([s[2] for s in paths]).reshape(2, 3, 7), streams[0][3])
+    paths = streams[:1] if carry else streams
+
     def simulate(s, theta, xyz, twist, commands):
         poses, _, _ = forward(material(s, theta), xyz, twist, commands)
-        return poses[-201::100]
+        result = poses[-501::100] if carry else poses[-201::100]
+        if yaw:
+            from mujoco.mjx._src.math import quat_mul
+            inv = j.array([np.cos(yaw/2), 0., 0., -np.sin(yaw/2)])
+            result = result.at[:,3:].set(jax.vmap(lambda q: quat_mul(q, inv))(result[:,3:]))
+        return result
 
     def sensitivity(s, theta, xyz, twist, commands, v):
         return jax.jvp(lambda x: simulate(s, x, xyz, twist, commands), (theta,), (v,))[1]
@@ -49,13 +60,13 @@ def setup(saved, video, path, starts):
 
     def evaluate(theta, active=()):
         validate(saved, sim, theta)
-        poses = j.stack([predict(sim, theta, *s[:3]) for s in streams])
+        poses = j.stack([predict(sim, theta, *s[:3]) for s in paths]).reshape(2, 3, 7)
         if not active:
             return float(loss(poses))
         value, adjoint = backward(poses)
         grad = np.zeros(14)
         for k in active:
-            tangent = j.stack([jvp(sim, theta, *s[:3], np.eye(14)[k]*SCALE[k]) for s in streams])
+            tangent = j.stack([jvp(sim, theta, *s[:3], np.eye(14)[k]*SCALE[k]) for s in paths]).reshape(2, 3, 7)
             grad[k] = float(j.sum(adjoint*tangent))
         return float(value), grad
     return evaluate
